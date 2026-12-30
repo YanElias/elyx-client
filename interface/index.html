@@ -359,7 +359,7 @@ function openConfig(id){
 }
 function saveConfig(){if(!editing)return;editing.config={...draft};persist();closeModal();toast('Module settings saved')}
 function closeModal(){document.getElementById('modal').classList.remove('show');editing=null}
-function setScale(value){document.querySelector('.window').style.transform=\`scale(\${Number(value)/100})\`;localStorage.setItem('elyx_scale',value)}
+function setScale(value){document.querySelector('.window').style.transform=`scale(\${Number(value)/100})`;localStorage.setItem('elyx_scale',value)}
 function saveGeneral(key,value){localStorage.setItem('elyx_'+key,String(value));document.body.classList.toggle('no-animations',key==='animations'&&!value);toast(value?'Enabled':'Disabled')}
 function setAccent(value){document.documentElement.style.setProperty('--accent',value);localStorage.setItem('elyx_accent',value)}
 function setSidebarMode(enabled){document.getElementById('client').classList.toggle('sidebar-mode',enabled);localStorage.setItem('elyx_sidebar_mode',String(enabled));toast(enabled?'Compact sidebar enabled':'Standard layout enabled')}
