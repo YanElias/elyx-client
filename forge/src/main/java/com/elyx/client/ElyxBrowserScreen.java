@@ -21,6 +21,8 @@ public class ElyxBrowserScreen extends GuiScreen {
     private Class<?> browserApi;
     private String status = "Preparing ELYX interface...";
     private boolean failed;
+    private int lastWidth = -1;
+    private int lastHeight = -1;
 
     @Override
     public void initGui() {
@@ -58,6 +60,8 @@ public class ElyxBrowserScreen extends GuiScreen {
             }
 
             browserApi.getMethod("resize", int.class, int.class).invoke(browser, width, height);
+            lastWidth = width;
+            lastHeight = height;
             status = "Loading ELYX interface...";
         } catch (Throwable error) {
             fail("Could not start the in-game browser.", error.getClass().getSimpleName()
@@ -87,6 +91,7 @@ public class ElyxBrowserScreen extends GuiScreen {
                 if (loading) {
                     drawCenteredString(fontRendererObj, "Loading ELYX Client...", width / 2, height - 24, 0xE8C94B);
                 }
+                super.drawScreen(mouseX, mouseY, partialTicks);
                 return;
             } catch (Throwable error) {
                 fail("The HTML page could not be rendered.", error.getClass().getSimpleName());
@@ -104,9 +109,11 @@ public class ElyxBrowserScreen extends GuiScreen {
     @Override
     public void updateScreen() {
         super.updateScreen();
-        if (browser != null && !failed) {
+        if (browser != null && !failed && (width != lastWidth || height != lastHeight)) {
             try {
                 call("resize", new Class<?>[] { int.class, int.class }, width, height);
+                lastWidth = width;
+                lastHeight = height;
             } catch (Throwable ignored) {
                 // A resize failure is reported by the next render call.
             }
