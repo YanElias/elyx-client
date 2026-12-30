@@ -14,7 +14,7 @@ buildscript {
 
 apply plugin: 'net.minecraftforge.gradle.forge'
 
-version = "0.1.0"
+version = "0.2.0"
 group = "com.elyx.client"
 archivesBaseName = "elyx-client"
 
@@ -28,7 +28,8 @@ minecraft {
 }
 
 dependencies {
-    // Keep Minecraft/Forge dependencies managed by ForgeGradle.
+    // MCEF is an optional runtime mod, loaded from forge/run/mods.
+    // The ELYX source uses reflection so the project still compiles without MCEF installed.
 }
 
 processResources {
@@ -42,5 +43,11 @@ processResources {
 
     from(sourceSets.main.resources.srcDirs) {
         exclude 'mcmod.info'
+    }
+
+    // Package the single maintained HTML interface inside the mod JAR.
+    from('../interface') {
+        include 'index.html'
+        into 'assets/elyx/html'
     }
 }
