@@ -423,15 +423,6 @@ if (/[?&]ingame=1(?:&|$)/.test(window.location.search)) {
   openClient('mods');
 }
 render();
-// Small compatibility shims for the older Chromium build used by legacy MCEF.
-if (!NodeList.prototype.forEach) NodeList.prototype.forEach = Array.prototype.forEach;
-if (!String.prototype.includes) String.prototype.includes = function(value){return this.indexOf(value)!==-1};
-if (!Element.prototype.append) Element.prototype.append = function(){
- for(var i=0;i<arguments.length;i++){
-  var item=arguments[i];
-  this.appendChild(item instanceof Node ? item : document.createTextNode(String(item)));
- }
-};
 </script>
 </body>
 </html>
