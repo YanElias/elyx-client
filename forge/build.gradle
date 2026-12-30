@@ -14,7 +14,7 @@ buildscript {
 
 apply plugin: 'net.minecraftforge.gradle.forge'
 
-version = "0.1.0"
+version = "0.2.0"
 group = "com.elyx.client"
 archivesBaseName = "elyx-client"
 
@@ -28,8 +28,16 @@ minecraft {
 }
 
 dependencies {
-    // Keep Minecraft/Forge dependencies managed by ForgeGradle.
+    // MCEF is an optional runtime mod. Its JAR is copied from libs/ into run/mods before runClient.
+    // Reflection keeps the ELYX source compilable when MCEF is not present.
 }
+
+task copyMcefToRun(type: Copy) {
+    from { file('libs/mcef-1.8.9.jar').exists() ? file('libs/mcef-1.8.9.jar') : [] }
+    into 'run/mods'
+}
+
+runClient.dependsOn copyMcefToRun
 
 processResources {
     inputs.property "version", project.version
@@ -42,5 +50,11 @@ processResources {
 
     from(sourceSets.main.resources.srcDirs) {
         exclude 'mcmod.info'
+    }
+
+    // Package the single maintained HTML interface inside the mod JAR.
+    from('../interface') {
+        include 'index.html'
+        into 'assets/elyx/html'
     }
 }
