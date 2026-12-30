@@ -28,7 +28,7 @@ public class ElyxBrowserScreen extends GuiScreen {
 
         if (!Loader.isModLoaded("mcef")) {
             fail("MCEF is not installed.",
-                "Install the MCEF build for Minecraft 1.8.9 in forge/run/mods, then restart runClient.");
+                "Put the MCEF 1.8.9 JAR in forge/libs/mcef-1.8.9.jar, then run ./gradlew runClient.");
             return;
         }
 
