@@ -115,8 +115,6 @@ public class ElyxBrowserScreen extends GuiScreen {
 
     @Override
     protected void handleMouseInput() throws IOException {
-        super.handleMouseInput();
-
         if (browser == null || failed) {
             return;
         }
