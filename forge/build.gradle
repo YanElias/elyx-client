@@ -28,9 +28,16 @@ minecraft {
 }
 
 dependencies {
-    // MCEF is an optional runtime mod, loaded from forge/run/mods.
-    // The ELYX source uses reflection so the project still compiles without MCEF installed.
+    // MCEF is an optional runtime mod. Its JAR is copied from libs/ into run/mods before runClient.
+    // Reflection keeps the ELYX source compilable when MCEF is not present.
 }
+
+task copyMcefToRun(type: Copy) {
+    from { file('libs/mcef-1.8.9.jar').exists() ? file('libs/mcef-1.8.9.jar') : [] }
+    into 'run/mods'
+}
+
+runClient.dependsOn copyMcefToRun
 
 processResources {
     inputs.property "version", project.version
