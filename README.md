@@ -12,8 +12,8 @@ ELYX Client is a Minecraft Forge 1.8.9 client project.
 The client GUI is rendered in Minecraft through **MCEF (Minecraft Chromium Embedded Framework)**.
 
 1. Download the MCEF build for Minecraft **1.8.9** from the [official MCEF download page](https://montoyo.net/wd3/?modid=mcef).
-2. Put the MCEF 1.8.9 JAR in `forge/run/mods/` (create the folder if it does not exist).
-3. From the `forge` folder, launch `./gradlew runClient` in Git Bash.
+2. Rename the downloaded file to `mcef-1.8.9.jar` and place it in `forge/libs/` (create the folder if needed).
+3. From the `forge` folder, launch `./gradlew runClient` in Git Bash. Gradle copies the library into `run/mods/` automatically.
 4. In Minecraft, press **Right Shift** to open the ELYX HTML interface. Press **ESC** to close it.
 
 MCEF is optional. Without it, ELYX still launches and the GUI displays an installation hint. The old MCEF builds are legacy software: the maintainer warns that builds before Minecraft 1.10.2 do not work with the new Minecraft Launcher. The current integration is intended to be tested through this project's ForgeGradle development launcher first.
