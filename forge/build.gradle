@@ -14,12 +14,16 @@ buildscript {
 
 apply plugin: 'net.minecraftforge.gradle.forge'
 
-version = "0.2.0"
+version = "0.3.0"
 group = "com.elyx.client"
 archivesBaseName = "elyx-client"
 
 sourceCompatibility = 1.8
 targetCompatibility = 1.8
+
+repositories {
+    mavenCentral()
+}
 
 minecraft {
     version = "1.8.9-11.15.1.2318-1.8.9"
@@ -28,16 +32,10 @@ minecraft {
 }
 
 dependencies {
-    // MCEF is an optional runtime mod. Its JAR is copied from libs/ into run/mods before runClient.
-    // Reflection keeps the ELYX source compilable when MCEF is not present.
+    // JCEF (Chromium Embedded Framework) - Java 8 compatible.
+    // Off-screen rendering will feed the browser frame into a Minecraft OpenGL texture.
+    compile 'me.friwi:jcefmaven:152.0.6'
 }
-
-task copyMcefToRun(type: Copy) {
-    from { file('libs/mcef-1.8.9.jar').exists() ? file('libs/mcef-1.8.9.jar') : [] }
-    into 'run/mods'
-}
-
-runClient.dependsOn copyMcefToRun
 
 processResources {
     inputs.property "version", project.version
@@ -52,7 +50,6 @@ processResources {
         exclude 'mcmod.info'
     }
 
-    // Package the single maintained HTML interface inside the mod JAR.
     from('../interface') {
         include 'index.html'
         into 'assets/elyx/html'
