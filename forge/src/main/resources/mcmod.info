@@ -1,16 +1,16 @@
 [
-{
-  "modid": "examplemod",
-  "name": "Example Mod",
-  "description": "Example placeholder mod.",
-  "version": "${version}",
-  "mcversion": "${mcversion}",
-  "url": "",
-  "updateUrl": "",
-  "authorList": ["ExampleDude"],
-  "credits": "The Forge and FML guys, for making this example",
-  "logoFile": "",
-  "screenshots": [],
-  "dependencies": []
-}
+  {
+    "modid": "elyx",
+    "name": "ELYX Client",
+    "description": "A modular Minecraft 1.8.9 client focused on HUD, visual customization and quality-of-life features.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "url": "https://github.com/YanElias/elyx-client",
+    "updateUrl": "",
+    "authorList": ["YanElias"],
+    "credits": "Built with Minecraft Forge.",
+    "logoFile": "assets/elyx/logo.png",
+    "screenshots": [],
+    "dependencies": []
+  }
 ]
