@@ -12,16 +12,24 @@ ELYX Client is a Minecraft Forge 1.8.9 client project.
 - FPS and player-coordinate HUD.
 - Press **F8** to show or hide the HUD.
 
-## Build
+## Development status
+
+- [x] Forge 1.8.9 development workspace prepared.
+- [x] Java sources compile successfully.
+- [x] Development Minecraft client launches with the ELYX mod.
+- [x] Initial HUD verified in-game.
+
+## Build and run
 
 Use a 64-bit JDK 8 installation.
 
-From this directory:
+From the repository root:
 
 ```powershell
 cd forge
 .\gradlew.bat setupDecompWorkspace
 .\gradlew.bat build
+.\gradlew.bat runClient
 ```
 
 The built mod JAR is placed in `forge/build/libs/`.
