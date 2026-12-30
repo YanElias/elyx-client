@@ -10,8 +10,8 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 import org.lwjgl.input.Keyboard;
 
 /**
- * First native ELYX HUD: FPS and player coordinates.
- * Press F8 to show or hide it.
+ * ELYX HUD and client GUI keybinds.
+ * F8 toggles the HUD; Right Shift opens the HTML interface.
  */
 public class ClientOverlay {
     private static final KeyBinding TOGGLE_HUD = new KeyBinding(
@@ -20,10 +20,17 @@ public class ClientOverlay {
         "key.categories.elyx"
     );
 
+    private static final KeyBinding OPEN_GUI = new KeyBinding(
+        "key.elyx.openGui",
+        Keyboard.KEY_RSHIFT,
+        "key.categories.elyx"
+    );
+
     private boolean hudEnabled = true;
 
     public ClientOverlay() {
         ClientRegistry.registerKeyBinding(TOGGLE_HUD);
+        ClientRegistry.registerKeyBinding(OPEN_GUI);
     }
 
     @SubscribeEvent
@@ -32,8 +39,16 @@ public class ClientOverlay {
             return;
         }
 
+        Minecraft minecraft = Minecraft.getMinecraft();
+
         while (TOGGLE_HUD.isPressed()) {
             hudEnabled = !hudEnabled;
+        }
+
+        while (OPEN_GUI.isPressed()) {
+            if (minecraft.currentScreen == null) {
+                minecraft.displayGuiScreen(new ElyxBrowserScreen());
+            }
         }
     }
 
@@ -52,13 +67,12 @@ public class ClientOverlay {
 
         int x = 7;
         int y = 7;
-        int color = 0xE8C94B;
 
         minecraft.fontRendererObj.drawStringWithShadow(
             "ELYX CLIENT",
             x,
             y,
-            color
+            0xE8C94B
         );
 
         minecraft.fontRendererObj.drawStringWithShadow(
