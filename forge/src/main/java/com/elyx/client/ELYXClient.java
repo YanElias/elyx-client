@@ -11,12 +11,13 @@ import net.minecraftforge.fml.common.event.FMLInitializationEvent;
     modid = ELYXClient.MODID,
     name = ELYXClient.NAME,
     version = ELYXClient.VERSION,
-    acceptedMinecraftVersions = "[1.8.9]"
+    acceptedMinecraftVersions = "[1.8.9]",
+    dependencies = "after:mcef"
 )
 public class ELYXClient {
     public static final String MODID = "elyx";
     public static final String NAME = "ELYX Client";
-    public static final String VERSION = "0.1.0";
+    public static final String VERSION = "0.2.0";
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
