@@ -60,6 +60,8 @@ processResources {
 // ForgeGradle 2.1 does not automatically compile source classes for JavaExec.
 task runJcefTest(type: JavaExec) {
     dependsOn classes
-    classpath = sourceSets.main.runtimeClasspath
+    // Use explicit Gradle 2.x output paths: ForgeGradle 2.1 can omit the
+    // compiled main classes from JavaExec's runtimeClasspath.
+    classpath = files(sourceSets.main.output.classesDir, sourceSets.main.output.resourcesDir, configurations.runtime)
     main = 'com.elyx.client.JcefSmokeTest'
 }
