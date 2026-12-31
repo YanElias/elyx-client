@@ -56,9 +56,10 @@ processResources {
     }
 }
 
-
 // Opens the ELYX HTML in a standalone JCEF window to verify native startup.
+// ForgeGradle 2.1 does not automatically compile source classes for JavaExec.
 task runJcefTest(type: JavaExec) {
+    dependsOn classes
     classpath = sourceSets.main.runtimeClasspath
     main = 'com.elyx.client.JcefSmokeTest'
 }
