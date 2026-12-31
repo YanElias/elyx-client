@@ -1,54 +1,18 @@
-# ELYX module renderers
+# ELYX individual module pages
 
-These four transparent HTML renderers are grouped by the categories already present in `interface/index.html`.
+The `hud/`, `pvp/`, `visual/` and `utility/` directories contain one independent HTML document per module listed in `interface/index.html` (59 modules total).
 
-- `hud.html`: HUD widgets (FPS, CPS, coordinates, direction, armor, potion effects, ping, clock, scoreboard, chat, tab list, boss bar, compass, memory, stopwatch, item counter, target HUD, server info, playtime, and aliases).
-- `pvp.html`: combo counter, reach display, PvP info, CPS display, hit counter, session stats.
-- `visual.html`: visual effects and rendering preferences. These deliberately do not draw fake effects in HTML; the actual effect must be implemented by Forge/LWJGL.
-- `utility.html`: utility controls. Actions such as screenshot, Auto GG, FPS limiting, and waypoints require game-side event/command handling.
+Every page has its own `window.ELYXModule` object and isolated page state. Enabling one page must not enable any other page. Load the page for each enabled module, and composite its transparent OSR output independently. A shared Chromium subprocess/runtime may be reused, but do not merge all widgets into one page or share enabled state.
 
-## Loading
+## Per-page JavaScript API
+- `window.ELYXModule.id`
+- `window.ELYXModule.update(data)`
+- `window.ELYXModule.setPosition(x, y)`
+- `window.ELYXModule.setScale(scale)`
+- `window.ELYXModule.setVisible(boolean)`
 
-Load one renderer with a query parameter, for example:
+The page also accepts scoped window messages, e.g. `{type:"ELYX_MODULE_DATA", module:"keystrokes", payload:{keys:{W:true}}}`.
 
-`hud.html?module=keystrokes`
+Pages do not fabricate Minecraft values. Forge must supply live game data. Visual and utility pages are presentation/bridge endpoints only; actual game effects and actions must be implemented in Forge before being marked functional.
 
-The renderer is transparent and intended for JCEF OSR compositing. It does not read Minecraft state by itself.
-
-## Java-to-JavaScript bridge contract
-
-Call this in the browser context after the page has loaded:
-
-```javascript
-window.ELYXModules.update({
-  fps: 144,
-  x: 120,
-  y: 64,
-  z: -32,
-  direction: "N"
-});
-```
-
-Use the data shape appropriate to the selected module:
-
-- `keystrokes`: `{keys: {W:true, A:false, S:false, D:true, SPACE:true}}`
-- `cps`: `{left: 5, right: 2}`
-- `armor-status`: `{items: [{name:"Helmet", durability:82}]}`
-- `potion-effects`: `{effects: [{name:"Speed", duration:"1:24"}]}`
-- `scoreboard`: `{title:"Server", lines:["Line 1","Line 2"]}`
-- `tab-list`: `{players:["PlayerOne","PlayerTwo"]}`
-- `boss-bar`: `{name:"Boss", progress:65}`
-- `target-hud`: `{name:"Player", health:16, maxHealth:20}`
-- `combo-counter`: `{combo:4, best:12}`
-- `reach-display`: `{blocks:3.2}`
-- `pvp-info` / `session-stats`: `{timer:"02:14", kills:3, deaths:1}`
-
-You can also send a window message:
-`{type:"ELYX_MODULE_DATA", module:"fps", payload:{fps:144}}`.
-
-Position and scale:
-`window.ELYXModules.setPosition(x, y)`,
-`window.ELYXModules.setScale(scale)`,
-`window.ELYXModules.setVisible(true)`.
-
-The visual/utility pages are only the HTML side of the module architecture. Their actual Minecraft behavior still needs Forge hooks and must not be presented as implemented until those hooks exist.
+The earlier root-level `hud.html`, `pvp.html`, `visual.html`, and `utility.html` files are legacy grouped previews; the individual category subfolders are authoritative for integration.
