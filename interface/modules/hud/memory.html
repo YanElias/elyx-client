@@ -1,1 +1,72 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ELYX | Memory</title><style>:root{--a:#e8c94b}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;color:#f1f1f1;font:12px Arial}#module{position:absolute;left:0;top:0;pointer-events:none}.box{display:flex;flex-direction:column;gap:5px;padding:8px 10px;background:rgba(25,27,30,.88);border:1px solid #ffffff29;border-radius:5px;box-shadow:0 3px 12px #0005;white-space:nowrap}.title{color:var(--a);font-size:9px;font-weight:bold;letter-spacing:1px}.value{font-size:15px;font-weight:bold}.muted{color:#a5a7aa;font-size:10px}.row{display:flex;justify-content:space-between;gap:12px}.bar{height:4px;background:#ffffff24;border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--a)}</style><link rel="stylesheet" href="../module-theme.css"></head><body data-module="memory"><div id="module"></div><script>(function(){const id="memory",name="Memory",cat="hud",root=document.getElementById("module");let data={};function el(t,c,s){let n=document.createElement(t);if(c)n.className=c;if(s!==undefined)n.textContent=String(s);return n}function render(){root.replaceChildren();if(data.visible===false)return;let b=el("div","box"),t=el("div","title",name.toUpperCase());b.append(t);const val=(k,d="--")=>data[k]===undefined?d:data[k];function row(k,v){let r=el("div","row");r.append(el("span","muted",k),el("b","",v));b.append(r)}switch(id){case"tab-list":case"tab-editor":(data.players||[]).slice(0,12).forEach(p=>b.append(el("div","",typeof p==="string"?p:p.name||"Player")));break;case"block-info":b.append(el("div","value",val("name")));break;case"boss-bar":b.append(el("div","",val("name","Boss")));let bar=el("div","bar"),i=el("i");i.style.width=Math.max(0,Math.min(100,+val("progress",0)))+"%";bar.append(i);b.append(bar);break;case"chat-time":b.append(el("div","muted",val("time")));b.append(el("div","",val("message","")));break;case"compass":b.append(el("div","value",val("direction")));b.append(el("div","muted",val("degrees")+"°"));break;case"memory":b.append(el("div","value",val("used")+" / "+val("total")));break;case"stopwatch":b.append(el("div","value",val("time","00:00")));break;case"item-counter":b.append(el("div","value",val("count",0)));b.append(el("div","muted",val("item","Item")));break;default:if(cat==="visual"){b.append(el("div","value",data.enabled?"ACTIVE":"READY"));if(data.value!==undefined)b.append(el("div","muted",data.value))}else{b.append(el("div","value",val("value","READY")))}}root.append(b)}window.ELYXModule={id,name,category:cat,settings:[],update:d=>{data=Object.assign({},data,d||{});render()},setPosition:(x,y)=>{root.style.left=Number(x||0)+"px";root.style.top=Number(y||0)+"px"},setScale:s=>{root.style.transform="scale("+Math.max(.25,Math.min(3,Number(s)||1))+")"},setVisible:v=>{data.visible=!!v;render()},render};addEventListener("message",e=>{let m=e.data;if(!m||m.module!==id)return;if(m.type==="ELYX_MODULE_DATA")window.ELYXModule.update(m.payload);if(m.type==="ELYX_MODULE_VISIBLE")window.ELYXModule.setVisible(m.visible);if(m.type==="ELYX_MODULE_POSITION")window.ELYXModule.setPosition(m.x,m.y);if(m.type==="ELYX_MODULE_SCALE")window.ELYXModule.setScale(m.scale)});render()})();</script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ELYX | Memory</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;color:#f2f2f2;font-family:Arial,Helvetica,sans-serif}
+#elyx-module{position:absolute;left:0;top:0;min-width:150px;display:flex;flex-direction:column;gap:5px;pointer-events:none;transform-origin:top left;text-shadow:0 1px 3px #000}
+.heading{display:flex;align-items:center;gap:6px}
+.label{color:#e8c94b;font-size:10px;font-weight:800;letter-spacing:1px}
+.percent{margin-left:auto;color:#fff;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums}
+.values{display:flex;align-items:baseline;gap:4px}
+.used{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.total{color:#a3a5a8;font-size:11px}
+.track{height:3px;background:#ffffff38;border-radius:5px;overflow:hidden}
+.fill{height:100%;width:0;background:#e8c94b;border-radius:5px}
+.caption{color:#a3a5a8;font-size:9px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body data-elyx-module="memory" data-category="hud">
+<div id="elyx-module">
+ <div class="heading"><span class="label">MEMORY</span><span class="percent" id="percent">0%</span></div>
+ <div class="values"><span class="used" id="used">0.0</span><span class="total" id="total">/ 0 GB</span></div>
+ <div class="track"><div class="fill" id="fill"></div></div>
+ <div class="caption">RAM utilizada pelo jogo</div>
+</div>
+<script>
+(function(){
+"use strict";
+const ID="memory",root=document.getElementById("elyx-module");
+const usedEl=document.getElementById("used"),totalEl=document.getElementById("total"),percentEl=document.getElementById("percent"),fillEl=document.getElementById("fill");
+let data={used:0,total:0};
+let config={showBar:true,showCaption:true};
+function render(){
+ root.hidden=data.visible===false;
+ if(root.hidden)return;
+ const used=Math.max(0,Number(data.used)||0);
+ const total=Math.max(0,Number(data.total)||0);
+ const unit=data.unit||"GB";
+ const pct=total>0?Math.max(0,Math.min(100,used/total*100)):0;
+ usedEl.textContent=used.toFixed(1);
+ totalEl.textContent="/ "+(total>0?total+" "+unit:"--");
+ percentEl.textContent=Math.round(pct)+"%";
+ fillEl.style.width=pct+"%";
+ root.querySelector(".track").hidden=config.showBar===false;
+ root.querySelector(".caption").hidden=config.showCaption===false;
+}
+window.ELYXModule={
+ id:ID,name:"Memory",category:"hud",
+ update:function(next){data=Object.assign({},data,next||{});render()},
+ setPosition:function(x,y){root.style.left=(Number(x)||0)+"px";root.style.top=(Number(y)||0)+"px"},
+ setScale:function(s){const n=Number(s);root.style.transform="scale("+Math.max(.25,Math.min(3,Number.isFinite(n)?n:1))+")"},
+ setVisible:function(v){data.visible=!!v;render()},
+ setConfig:function(next){config=Object.assign({},config,next||{});render()},
+ getConfig:function(){return Object.assign({},config)},render:render
+};
+window.addEventListener("message",function(e){
+ const m=e.data;if(!m||m.module!==ID)return;
+ if(m.type==="ELYX_MODULE_DATA")window.ELYXModule.update(m.payload);
+ else if(m.type==="ELYX_MODULE_POSITION")window.ELYXModule.setPosition(m.x,m.y);
+ else if(m.type==="ELYX_MODULE_SCALE")window.ELYXModule.setScale(m.scale);
+ else if(m.type==="ELYX_MODULE_VISIBLE")window.ELYXModule.setVisible(m.visible);
+ else if(m.type==="ELYX_MODULE_CONFIG")window.ELYXModule.setConfig(m.config);
+});
+render();
+})();
+</script>
+</body>
+</html>
