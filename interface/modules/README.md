@@ -15,4 +15,8 @@ The page also accepts scoped window messages, e.g. `{type:"ELYX_MODULE_DATA", mo
 
 Pages do not fabricate Minecraft values. Forge must supply live game data. Visual and utility pages are presentation/bridge endpoints only; actual game effects and actions must be implemented in Forge before being marked functional.
 
+In the Forge client, the main interface sends module enablement and configuration through JCEF's `cefQuery` message router. Each enabled module has independent persisted visibility, position, scale and configuration; its BGRA OSR texture is uploaded and composited on the Minecraft render thread. HUD editing is opened with F7.
+
+The current Forge implementation provides live HUD data and the explicitly implemented actions documented in the repository README. Other pages can still be enabled and configured, but their missing Forge behavior must not be presented as working.
+
 The earlier root-level `hud.html`, `pvp.html`, `visual.html`, and `utility.html` files are legacy grouped previews; the individual category subfolders are authoritative for integration.

@@ -1,13 +1,11 @@
 package com.elyx.client;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.settings.KeyBinding;
+import org.lwjgl.input.Keyboard;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
-import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
-import org.lwjgl.input.Keyboard;
 
 /**
  * ELYX HUD and client GUI keybinds.
@@ -26,11 +24,20 @@ public class ClientOverlay {
         "key.categories.elyx"
     );
 
+    private static final KeyBinding OPEN_HUD_EDITOR = new KeyBinding(
+        "key.elyx.hudEditor",
+        Keyboard.KEY_F7,
+        "key.categories.elyx"
+    );
+
     private boolean hudEnabled = true;
 
     public ClientOverlay() {
         ClientRegistry.registerKeyBinding(TOGGLE_HUD);
         ClientRegistry.registerKeyBinding(OPEN_GUI);
+        ClientRegistry.registerKeyBinding(OPEN_HUD_EDITOR);
+        ElyxModuleManager.get().registerKeyBindings();
+        ElyxModuleManager.get().setOverlaysVisible(hudEnabled);
     }
 
     @SubscribeEvent
@@ -43,6 +50,7 @@ public class ClientOverlay {
 
         while (TOGGLE_HUD.isPressed()) {
             hudEnabled = !hudEnabled;
+            ElyxModuleManager.get().setOverlaysVisible(hudEnabled);
         }
 
         while (OPEN_GUI.isPressed()) {
@@ -50,50 +58,12 @@ public class ClientOverlay {
                 minecraft.displayGuiScreen(new ElyxBrowserScreen());
             }
         }
+
+        while (OPEN_HUD_EDITOR.isPressed()) {
+            if (minecraft.currentScreen == null) {
+                minecraft.displayGuiScreen(new ElyxHudEditorScreen());
+            }
+        }
     }
 
-    @SubscribeEvent
-    public void onRenderGameOverlay(RenderGameOverlayEvent.Text event) {
-        if (!hudEnabled || event.type != RenderGameOverlayEvent.ElementType.TEXT) {
-            return;
-        }
-
-        Minecraft minecraft = Minecraft.getMinecraft();
-        EntityPlayerSP player = minecraft.thePlayer;
-
-        if (player == null || minecraft.fontRendererObj == null) {
-            return;
-        }
-
-        int x = 7;
-        int y = 7;
-
-        minecraft.fontRendererObj.drawStringWithShadow(
-            "ELYX CLIENT",
-            x,
-            y,
-            0xE8C94B
-        );
-
-        minecraft.fontRendererObj.drawStringWithShadow(
-            "FPS: " + Minecraft.getDebugFPS(),
-            x,
-            y + 12,
-            0xFFFFFF
-        );
-
-        String coordinates = String.format(
-            "XYZ: %.1f / %.1f / %.1f",
-            player.posX,
-            player.posY,
-            player.posZ
-        );
-
-        minecraft.fontRendererObj.drawStringWithShadow(
-            coordinates,
-            x,
-            y + 24,
-            0xFFFFFF
-        );
-    }
 }

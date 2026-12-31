@@ -1,5 +1,8 @@
 package com.elyx.client;
 
+import java.io.IOException;
+
+import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
@@ -20,6 +23,13 @@ public class ELYXClient {
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
+        ElyxModuleManager modules = ElyxModuleManager.get();
+        try {
+            modules.initialize(Minecraft.getMinecraft());
+        } catch (IOException error) {
+            throw new IllegalStateException("Could not initialize ELYX module settings", error);
+        }
         MinecraftForge.EVENT_BUS.register(new ClientOverlay());
+        MinecraftForge.EVENT_BUS.register(modules);
     }
 }

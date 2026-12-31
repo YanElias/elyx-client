@@ -342,6 +342,9 @@ public final class ElyxBrowserManager {
             @Override
             public void onLoadingStateChange(CefBrowser cefBrowser, boolean isLoading,
                     boolean canGoBack, boolean canGoForward) {
+                if (cefBrowser != browser) {
+                    return;
+                }
                 loading = isLoading;
                 if (isLoading != lastReportedLoading) {
                     lastReportedLoading = isLoading;
@@ -355,7 +358,7 @@ public final class ElyxBrowserManager {
 
             @Override
             public void onLoadEnd(CefBrowser cefBrowser, CefFrame frame, int httpStatusCode) {
-                if (frame != null && frame.isMain()) {
+                if (cefBrowser == browser && frame != null && frame.isMain()) {
                     LOG.info(TAG + "Page load finished: status=" + httpStatusCode
                         + " url=" + frame.getURL());
                 }
@@ -365,6 +368,11 @@ public final class ElyxBrowserManager {
             public void onLoadError(CefBrowser cefBrowser, CefFrame frame,
                     CefLoadHandler.ErrorCode errorCode, String errorText, String failedUrl) {
                 if (errorCode == CefLoadHandler.ErrorCode.ERR_ABORTED) {
+                    return;
+                }
+                if (cefBrowser != browser) {
+                    LOG.warn(TAG + "Module page load error: " + errorCode + " (" + errorText
+                        + ") url=" + failedUrl);
                     return;
                 }
                 String code = errorCode == null ? "UNKNOWN" : errorCode.name();
@@ -380,6 +388,13 @@ public final class ElyxBrowserManager {
             @Override
             public boolean onConsoleMessage(CefBrowser cefBrowser, CefSettings.LogSeverity level,
                     String message, String source, int line) {
+                if (cefBrowser != browser) {
+                    if (level == CefSettings.LogSeverity.LOGSEVERITY_ERROR
+                            || level == CefSettings.LogSeverity.LOGSEVERITY_FATAL) {
+                        LOG.warn(TAG + "[module console] " + message + " (" + source + ":" + line + ")");
+                    }
+                    return false;
+                }
                 boolean error = level == CefSettings.LogSeverity.LOGSEVERITY_ERROR
                     || level == CefSettings.LogSeverity.LOGSEVERITY_FATAL;
                 String prefix = TAG + "[console" + (error ? "/ERROR" : "") + "] ";
@@ -393,6 +408,9 @@ public final class ElyxBrowserManager {
 
             @Override
             public void onTitleChange(CefBrowser cefBrowser, String title) {
+                if (cefBrowser != browser) {
+                    return;
+                }
                 String value = title == null ? "" : title;
                 htmlModalOpen = value.contains("[modal]");
                 LOG.info(TAG + "Page title: " + value);
@@ -430,6 +448,10 @@ public final class ElyxBrowserManager {
             public boolean onJSDialog(CefBrowser cefBrowser, String originUrl,
                     JSDialogType dialogType, String messageText, String defaultPromptText,
                     CefJSDialogCallback callback, BoolRef suppressMessage) {
+                if (cefBrowser != browser) {
+                    callback.Continue(false, "");
+                    return true;
+                }
                 int type;
                 if (dialogType == JSDialogType.JSDIALOGTYPE_PROMPT) {
                     type = JsDialog.TYPE_PROMPT;

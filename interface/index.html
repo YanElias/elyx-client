@@ -329,6 +329,14 @@ var profiles={};try{profiles=JSON.parse(localStorage.getItem('elyx_profiles')||l
 
 function persist(){var data={};modules.forEach(m=>data[m.id]={on:m.on,favorite:m.favorite,config:m.config});localStorage.setItem('elyx_modules',JSON.stringify(data))}
 function toast(msg){var el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove('show'),1900)}
+function syncModule(m){
+ if(!document.body.classList.contains('ingame')||typeof window.cefQuery!=='function')return;
+ var id=m.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ window.cefQuery({request:JSON.stringify({action:'module',id:id,enabled:!!m.on,config:m.config||{}}),persistent:false,
+  onSuccess:function(){},onFailure:function(code,message){toast('Module sync failed: '+message)}
+ });
+}
+function syncAllModules(){modules.forEach(syncModule)}
 function minimizeClient(){document.getElementById('home').style.display='none';closeClient();document.getElementById('minimized').classList.add('visible')}
 function restoreClient(){document.getElementById('home').style.display='block';document.getElementById('minimized').classList.remove('visible')}
 function openClient(page){if(!page)page='mods';document.getElementById('client').classList.add('open');setPage(page);render()}
@@ -361,7 +369,7 @@ function render(){
   var gear=document.createElement('button');gear.textContent='⚙';gear.title='Configurar módulo';gear.onclick=()=>openConfig(m.id);
   actions.append(options,favorite,gear);
   var toggle=document.createElement('button');toggle.className='toggle'+(m.on?' on':'');toggle.textContent=m.on?'ATIVADO':'ATIVAR';toggle.setAttribute('aria-pressed',String(m.on));
-  toggle.onclick=()=>{m.on=!m.on;persist();render();toast(m.name+(m.on?' ativado':' desativado'))};
+  toggle.onclick=()=>{m.on=!m.on;persist();syncModule(m);render();toast(m.name+(m.on?' ativado':' desativado'))};
   card.append(main,actions,toggle);grid.append(card);
  });
 }
@@ -382,7 +390,7 @@ function openConfig(id){
  });
  document.getElementById('modal').classList.add('show');syncModalTitle();
 }
-function saveConfig(){if(!editing)return;editing.config=Object.assign({},draft);persist();closeModal();toast('Module settings saved')}
+function saveConfig(){if(!editing)return;editing.config=Object.assign({},draft);persist();syncModule(editing);closeModal();toast('Module settings saved')}
 function closeModal(){document.getElementById('modal').classList.remove('show');editing=null;syncModalTitle()}
 function setScale(value){document.querySelector('.window').style.transform='scale('+(Number(value)/100)+')';localStorage.setItem('elyx_scale',value)}
 function saveGeneral(key,value){localStorage.setItem('elyx_'+key,String(value));document.body.classList.toggle('no-animations',key==='animations'&&!value);toast(value?'Enabled':'Disabled')}
@@ -397,7 +405,7 @@ function setAccent(value){
  localStorage.setItem('elyx_accent',value);
 }
 function setSidebarMode(enabled){document.getElementById('client').classList.toggle('sidebar-mode',enabled);localStorage.setItem('elyx_sidebar_mode',String(enabled));toast(enabled?'Compact sidebar enabled':'Standard layout enabled')}
-function resetModules(){modules.forEach(m=>{m.on=false;m.favorite=false;m.config={}});persist();render();toast('Modules reset')}
+function resetModules(){modules.forEach(m=>{m.on=false;m.favorite=false;m.config={}});persist();syncAllModules();render();toast('Modules reset')}
 function saveProfile(){var name=prompt('Profile name:');if(!name || !name.trim())return;profiles[name.trim()]=modules.map(m=>({on:m.on,config:m.config}));localStorage.setItem('elyx_profiles',JSON.stringify(profiles));renderProfiles();toast('Profile saved')}
 function renderProfiles(){
  var area=document.getElementById('profileList');area.innerHTML='';
@@ -406,7 +414,7 @@ function renderProfiles(){
   var title=document.createElement('span');title.textContent=name;
   var actions=document.createElement('div');
   var load=document.createElement('button');load.textContent='LOAD';
-  load.onclick=()=>{profiles[name].forEach((data,i)=>{if(modules[i]){modules[i].on=data.on;modules[i].config=data.config||{}}});persist();render();toast('Profile loaded')};
+  load.onclick=()=>{profiles[name].forEach((data,i)=>{if(modules[i]){modules[i].on=data.on;modules[i].config=data.config||{}}});persist();syncAllModules();render();toast('Profile loaded')};
   var del=document.createElement('button');del.textContent='DELETE';
   del.onclick=()=>{delete profiles[name];localStorage.setItem('elyx_profiles',JSON.stringify(profiles));renderProfiles()};
   actions.append(load,del);row.append(title,actions);area.append(row);
@@ -424,6 +432,7 @@ if (/[?&]ingame=1(?:&|$)/.test(window.location.search)) {
   openClient('mods');
 }
 render();
+if(document.body.classList.contains('ingame'))syncAllModules();
 </script>
 </body>
 </html>

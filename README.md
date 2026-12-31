@@ -30,11 +30,17 @@ For a normal installation, copy the extracted Windows amd64 JCEF bundle to `<gam
 
 ## Current native features
 
-- FPS and player-coordinate HUD.
-- **F8** toggles the HUD.
-- **Right Shift** opens the ELYX interface screen.
+- The 59 individual module pages are packaged from `interface/modules/{hud,pvp,visual,utility}` and loaded as separate transparent OSR browsers only while enabled.
+- The in-game interface uses the `cefQuery` bridge to persist module enablement and settings in `<gameDir>/config/elyx/modules.json`.
+- **Right Shift** opens the HTML interface; its key can be changed in Minecraft's Controls menu.
+- **F7** opens the HUD editor; drag active modules and use `-` / `+` to adjust their individual scale.
+- **F8** hides or shows the module overlays.
+- **C** zooms while Zoom is enabled; **V** toggles sprint while Toggle Sprint is enabled; **N** toggles sneak while Toggle Sneak is enabled.
+- **P** saves a waypoint and **F9** captures a screenshot while their respective modules are enabled.
 
-The module cards and settings in the HTML interface are still interface prototypes; their toggles do not activate Minecraft features yet.
+The Forge bridge currently supplies live data for Keystrokes, FPS, CPS, coordinates, direction/compass, ping, clock, memory, playtime/stopwatch, armor/item durability, potion effects, server info, item count, target/reach/block info and waypoints. It implements Zoom, Fullbright, Crosshair, Toggle Sprint, Toggle Sneak and Screenshot actions. Other cards remain presentation-only until their Forge behavior is implemented; they are not populated with fabricated game data. Waypoints are saved coordinates and HUD distances, not 3D world markers.
+
+Compilation does not verify in-game rendering or input. In particular, test the actual Forge client after building before treating the HUD, bridge or module actions as runtime-verified.
 
 ## Build and run
 
