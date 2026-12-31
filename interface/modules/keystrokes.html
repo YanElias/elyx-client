@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ELYX Keystrokes</title>
+<style>
+:root{
+  --key-width:48px;
+  --key-height:38px;
+  --gap:2px;
+  --idle:#191b1ee8;
+  --active:#e8c94b;
+  --idle-text:#f1f1f1;
+  --active-text:#191b1e;
+  --border:rgba(255,255,255,.16);
+  --radius:4px;
+}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;background:transparent;overflow:hidden}
+body{font-family:Arial,Helvetica,sans-serif;user-select:none;-webkit-user-select:none}
+#elyx-keystrokes{
+  display:flex;flex-direction:column;align-items:center;gap:var(--gap);
+  width:max-content;padding:0;margin:0;
+}
+.key-row{display:flex;gap:var(--gap);justify-content:center}
+.key{
+  width:var(--key-width);height:var(--key-height);
+  display:flex;align-items:center;justify-content:center;
+  color:var(--idle-text);background:var(--idle);
+  border:1px solid var(--border);border-radius:var(--radius);
+  font-size:14px;font-weight:700;line-height:1;
+  text-shadow:0 1px 2px rgba(0,0,0,.45);
+  box-shadow:0 2px 4px rgba(0,0,0,.18);
+  transition:background-color .055s ease,color .055s ease,border-color .055s ease;
+}
+.key.active{
+  color:var(--active-text);background:var(--active);
+  border-color:rgba(255,255,255,.48);text-shadow:none;
+  box-shadow:0 0 10px rgba(232,201,75,.24);
+}
+#space{
+  width:calc(var(--key-width) * 3 + var(--gap) * 2);
+  height:24px;font-size:10px;letter-spacing:1.5px;
+}
+</style>
+</head>
+<body>
+<div id="elyx-keystrokes" aria-label="Keystrokes">
+  <div class="key-row"><div class="key" data-key="W">W</div></div>
+  <div class="key-row">
+    <div class="key" data-key="A">A</div>
+    <div class="key" data-key="S">S</div>
+    <div class="key" data-key="D">D</div>
+  </div>
+  <div class="key-row"><div class="key" id="space" data-key="SPACE">SPACE</div></div>
+</div>
+<script>
+(function(){
+  "use strict";
+  var root=document.getElementById("elyx-keystrokes");
+  var keyElements={};
+  root.querySelectorAll("[data-key]").forEach(function(el){keyElements[el.dataset.key]=el;});
+  var keyMap={w:"W",a:"A",s:"S",d:"D"," ":"SPACE",space:"SPACE"};
+  function setKey(name,pressed){
+    var key=String(name).toUpperCase();
+    if(key===" ")key="SPACE";
+    if(keyElements[key])keyElements[key].classList.toggle("active",!!pressed);
+  }
+  function update(state){
+    if(!state)return;
+    var keys=state.keys||state;
+    ["W","A","S","D","SPACE"].forEach(function(key){
+      var value=keys[key];
+      if(value===undefined)value=keys[key.toLowerCase()];
+      if(value===undefined && key==="SPACE")value=keys.space;
+      if(value!==undefined)setKey(key,value);
+    });
+  }
+  window.ELYX=window.ELYX||{};
+  window.ELYX.updateKeystrokes=update;
+  window.ELYX.setKey=setKey;
+  window.addEventListener("elyx:keystrokes",function(event){update(event.detail);});
+  window.addEventListener("message",function(event){
+    if(event.data&&event.data.type==="ELYX_KEYSTROKES")update(event.data.payload);
+  });
+  // Browser-only preview controls. The game integration should call updateKeystrokes().
+  window.addEventListener("keydown",function(event){
+    var key=keyMap[event.key.toLowerCase()]||keyMap[event.key];
+    if(key){setKey(key,true);if(key==="SPACE")event.preventDefault();}
+  });
+  window.addEventListener("keyup",function(event){
+    var key=keyMap[event.key.toLowerCase()]||keyMap[event.key];
+    if(key)setKey(key,false);
+  });
+  window.addEventListener("blur",function(){
+    Object.keys(keyElements).forEach(function(key){setKey(key,false);});
+  });
+})();
+</script>
+</body>
+</html>
