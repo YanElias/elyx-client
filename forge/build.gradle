@@ -55,3 +55,10 @@ processResources {
         into 'assets/elyx/html'
     }
 }
+
+
+// Opens the ELYX HTML in a standalone JCEF window to verify native startup.
+task runJcefTest(type: JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    main = 'com.elyx.client.JcefSmokeTest'
+}
