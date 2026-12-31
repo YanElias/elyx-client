@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ELYX | Zoom</title>
+<style>
+:root{--accent:#e8c94b;--panel:rgba(25,27,30,.88);--line:rgba(255,255,255,.16);--text:#f1f1f1;--muted:#a5a7aa}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;color:var(--text);font-family:Arial,Helvetica,sans-serif}
+#elyx-module{position:absolute;left:0;top:0;pointer-events:none;transform-origin:top left}
+.widget{display:flex;flex-direction:column;gap:5px;min-width:58px;padding:7px 9px;background:var(--panel);border:1px solid var(--line);border-radius:5px;box-shadow:0 3px 12px #0005;font-size:12px;line-height:1.25;white-space:nowrap}
+.label{color:var(--accent);font-size:9px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase}
+.value{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.muted{color:var(--muted);font-size:10px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.keys{display:grid;grid-template-columns:44px 44px 44px;gap:3px;width:max-content}
+.key{height:32px;display:flex;align-items:center;justify-content:center;background:#17191c;border:1px solid #ffffff2b;border-radius:4px;color:#ddd;font-size:12px;font-weight:700}
+.key.active{background:var(--accent);border-color:var(--accent);color:#171717}
+.key.blank{visibility:hidden}.space{grid-column:1/4;height:25px}
+.bar{height:4px;background:#ffffff24;border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.list{display:flex;flex-direction:column;gap:4px}.pill{padding:3px 6px;background:#ffffff12;border:1px solid #ffffff1c;border-radius:4px;font-size:10px}
+.visual-preview{width:84px;height:36px;display:flex;align-items:center;justify-content:center;border:1px solid #ffffff20;border-radius:4px}
+.crosshair{width:15px;height:15px;position:relative}.crosshair:before,.crosshair:after{content:"";position:absolute;background:var(--accent)}.crosshair:before{width:15px;height:2px;top:6px}.crosshair:after{height:15px;width:2px;left:6px}
+</style>
+</head>
+<body data-elyx-module="zoom" data-category="visual">
+<div id="elyx-module" aria-label="Zoom"></div>
+<script>
+(function(){
+"use strict";
+const MODULE_ID="zoom";
+const MODULE_NAME="Zoom";
+const CATEGORY="visual";
+const SETTINGS=["Zoom level","Smooth zoom"];
+const root=document.getElementById("elyx-module");
+let data={};
+let config={};
+function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n}
+function box(title){const b=node("div","widget");if(title)b.appendChild(node("div","label",title));return b}
+function row(parent,label,value){const r=node("div","row");r.append(node("span","muted",label),node("strong","",value));parent.appendChild(r)}
+function render(){
+ root.replaceChildren();
+ if(data.visible===false)return;
+ const d=data||{},b=box("");
+ const v=(k,fallback="--")=>d[k]===undefined?fallback:d[k];
+ switch(MODULE_ID){
+ case "keystrokes":case "keystrokes-hud":{
+  const grid=node("div","keys");["","W","","A","S","D","SPACE"].forEach(k=>{const key=node("div","key"+(!k?" blank":"")+(d.keys&&d.keys[k]?" active":""),k);if(k==="SPACE")key.classList.add("space");grid.appendChild(key)});b.appendChild(grid);break}
+ case "fps":b.append(node("div","value",v("fps")));if(d.minFps!==undefined)row(b,"MIN",d.minFps);break;
+ case "cps":case "cps-display":b.append(node("div","value",v("left",0)+" : "+v("right",0)));b.append(node("div","muted","LMB          RMB"));break;
+ case "coordinates":case "coordinates-hud":b.append(node("div","value",v("x")+"  "+v("y")+"  "+v("z")));break;
+ case "direction":case "direction-hud":b.append(node("div","value",v("direction")));if(d.degrees!==undefined)b.append(node("div","muted",v("degrees")+"°"));break;
+ case "ping":b.append(node("div","value",v("ms")+" ms"));if(d.server)b.append(node("div","muted",d.server));break;
+ case "clock":b.append(node("div","value",v("time")));break;
+ case "memory":b.append(node("div","value",v("used")+" / "+v("total")));break;
+ case "stopwatch":b.append(node("div","value",v("time","00:00")));break;
+ case "compass":b.append(node("div","value",v("direction")));b.append(node("div","muted",v("degrees")+"°"));break;
+ case "armor-status":case "item-durability":{
+  (d.items||[]).forEach(it=>row(b,it.name||"Item",it.durability===undefined?"--":it.durability+"%"));
+  if(!(d.items||[]).length)b.append(node("div","muted","No equipment data"));break}
+ case "potion-effects":case "potion-hud":case "player-effects":{
+  (d.effects||[]).forEach(it=>row(b,it.name||"Effect",it.duration||"--"));
+  if(!(d.effects||[]).length)b.append(node("div","muted","No active effects"));break}
+ case "scoreboard":{
+  b.append(node("div","label",v("title","SCOREBOARD")));(d.lines||[]).slice(0,15).forEach(s=>b.append(node("div","",s)));break}
+ case "tab-list":case "tab-editor":{
+  (d.players||[]).slice(0,12).forEach(p=>b.append(node("div","",typeof p==="string"?p:(p.name||"Player"))));break}
+ case "chat":case "chat-time":{
+  if(d.time)b.append(node("div","muted",d.time));b.append(node("div","",v("message","")));break}
+ case "boss-bar":{
+  b.append(node("div","",v("name","Boss")));const bar=node("div","bar"),i=node("i");i.style.width=Math.max(0,Math.min(100,Number(v("progress",0))))+"%";bar.appendChild(i);b.appendChild(bar);break}
+ case "block-info":b.append(node("div","value",v("name")));break;
+ case "item-counter":b.append(node("div","value",v("count",0)));b.append(node("div","muted",v("item","Item")));break;
+ case "server-info":row(b,"SERVER",v("address"));row(b,"PLAYERS",v("players"));break;
+ case "playtime":b.append(node("div","value",v("time","00:00:00")));break;
+ case "combo-counter":b.append(node("div","value",v("combo",0)));row(b,"BEST",v("best",0));break;
+ case "reach-display":b.append(node("div","value",v("blocks")+" blocks"));break;
+ case "pvp-info":case "session-stats":row(b,"TIME",v("timer",v("time","00:00")));row(b,"KILLS",v("kills",0));row(b,"DEATHS",v("deaths",0));break;
+ case "target-hud":{
+  b.append(node("div","value",v("name","Target")));const bar=node("div","bar"),i=node("i");i.style.width=Math.max(0,Math.min(100,Number(v("health",0))/Math.max(1,Number(v("maxHealth",20)))*100))+"%";bar.appendChild(i);b.appendChild(bar);break}
+ case "hit-counter":b.append(node("div","value",v("hits",0)));break;
+ case "toggle-sprint":case "toggle-sneak":b.append(node("div","value",d.active?"ON":"OFF"));break;
+ case "crosshair":{const p=node("div","visual-preview");p.appendChild(node("div","crosshair"));b.appendChild(p);break}
+ default:{
+  if(CATEGORY==="visual"||CATEGORY==="utility"){
+   const status=d.enabled===true?"ACTIVE":d.enabled===false?"OFF":"READY";
+   b.append(node("div","value",status));
+   if(d.value!==undefined)b.append(node("div","muted",d.value));
+   if(d.message)b.append(node("div","muted",d.message));
+  }else{b.append(node("div","muted","Waiting for game data"))}
+ }
+ }
+ root.appendChild(b);
+}
+window.ELYXModule={
+ id:MODULE_ID,
+ name:MODULE_NAME,
+ category:CATEGORY,
+ settings:SETTINGS,
+ update:function(next){data=Object.assign({},data,next||{});render()},
+ setPosition:function(x,y){root.style.left=Number(x||0)+"px";root.style.top=Number(y||0)+"px"},
+ setScale:function(scale){root.style.transform="scale("+Math.max(.25,Math.min(3,Number(scale)||1))+")"},
+ setVisible:function(visible){data.visible=!!visible;render()},
+ setConfig:function(next){config=Object.assign({},config,next||{});window.ELYXModuleConfigChanged&&window.ELYXModuleConfigChanged(MODULE_ID,config)},
+ getConfig:function(){return Object.assign({},config)},
+ render:render
+};
+window.addEventListener("message",function(event){
+ const msg=event.data;if(!msg||msg.module!==MODULE_ID)return;
+ if(msg.type==="ELYX_MODULE_DATA")window.ELYXModule.update(msg.payload);
+ if(msg.type==="ELYX_MODULE_POSITION")window.ELYXModule.setPosition(msg.x,msg.y);
+ if(msg.type==="ELYX_MODULE_SCALE")window.ELYXModule.setScale(msg.scale);
+ if(msg.type==="ELYX_MODULE_VISIBLE")window.ELYXModule.setVisible(msg.visible);
+});
+render();
+})();
+</script>
+</body></html>
