@@ -1,0 +1,18 @@
+# ELYX individual module pages
+
+The `hud/`, `pvp/`, `visual/` and `utility/` directories contain one independent HTML document per module listed in `interface/index.html` (59 modules total).
+
+Every page has its own `window.ELYXModule` object and isolated page state. Enabling one page must not enable any other page. Load the page for each enabled module, and composite its transparent OSR output independently. A shared Chromium subprocess/runtime may be reused, but do not merge all widgets into one page or share enabled state.
+
+## Per-page JavaScript API
+- `window.ELYXModule.id`
+- `window.ELYXModule.update(data)`
+- `window.ELYXModule.setPosition(x, y)`
+- `window.ELYXModule.setScale(scale)`
+- `window.ELYXModule.setVisible(boolean)`
+
+The page also accepts scoped window messages, e.g. `{type:"ELYX_MODULE_DATA", module:"keystrokes", payload:{keys:{W:true}}}`.
+
+Pages do not fabricate Minecraft values. Forge must supply live game data. Visual and utility pages are presentation/bridge endpoints only; actual game effects and actions must be implemented in Forge before being marked functional.
+
+The earlier root-level `hud.html`, `pvp.html`, `visual.html`, and `utility.html` files are legacy grouped previews; the individual category subfolders are authoritative for integration.
