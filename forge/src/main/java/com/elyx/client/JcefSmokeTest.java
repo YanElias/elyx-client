@@ -28,7 +28,15 @@ public final class JcefSmokeTest {
             throw new IllegalStateException("ELYX HTML file not found: " + htmlFile);
         }
 
+        java.awt.Toolkit.getDefaultToolkit();
+
         CefAppBuilder builder = new CefAppBuilder();
+        File bundle = new File("jcef-bundle").getCanonicalFile();
+        if (!bundle.isDirectory()) {
+            bundle = new File(System.getProperty("elyx.jcef.bundle", "jcef-bundle")).getCanonicalFile();
+        }
+        builder.setInstallDir(bundle);
+        builder.setSkipInstallation(true);
         builder.getCefSettings().windowless_rendering_enabled = false;
         builder.setAppHandler(new MavenCefAppHandlerAdapter() {
         });

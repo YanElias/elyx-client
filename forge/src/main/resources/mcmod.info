@@ -8,7 +8,7 @@
     "url": "https://github.com/YanElias/elyx-client",
     "updateUrl": "",
     "authorList": ["YanElias"],
-    "credits": "Built with Minecraft Forge and the optional MCEF browser library.",
+    "credits": "Built with Minecraft Forge and JCEF (Chromium Embedded Framework) off-screen rendering.",
     "logoFile": "assets/elyx/logo.png",
     "screenshots": [],
     "dependencies": []

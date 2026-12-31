@@ -6,23 +6,33 @@ ELYX Client is a Minecraft Forge 1.8.9 client project.
 
 - `interface/index.html`: the HTML/CSS/JavaScript client interface.
 - `forge/`: Forge 1.8.9 mod source and Gradle build.
+- `forge/jcef-bundle/`: local JCEF 152.0.6 native bundle (Windows amd64).
 
 ## In-game HTML interface
 
-The browser engine is being migrated from the incompatible legacy MCEF build to **JCEF (Java Chromium Embedded Framework)**.
+The interface is embedded in Minecraft using **JCEF (Java Chromium Embedded Framework)** with off-screen rendering:
 
-- JCEF is added as a Java 8-compatible Gradle dependency.
-- Its Chromium native files are downloaded and extracted on first initialization.
-- The target rendering mode is off-screen rendering (OSR), so browser pixels can be uploaded to a Minecraft OpenGL texture.
-- The existing HTML interface remains in `interface/index.html` and is packaged at `assets/elyx/html/index.html`.
+- JCEF 152.0.6 runs on Java 8 and LWJGL 2; no Fabric, Java 17, or LWJGL 3 is required.
+- `ElyxOsrBrowser` subclasses JCEF's browser and implements `CefRenderHandler` without JOGL/AWT canvases.
+- Painted BGRA frames are copied into a safe buffer and uploaded to a Minecraft OpenGL texture on the render thread.
+- The page is loaded from the packaged `assets/elyx/html/index.html` with `?ingame=1`, keeping `localStorage` state between openings.
+- Mouse movement, clicks, wheel scrolling and keyboard input are forwarded to Chromium. `prompt()` dialogs are rendered as an in-game overlay.
+- **ESC** closes an open HTML modal first, then closes the ELYX screen.
+- **Right Shift** opens the ELYX interface while in game.
 
-The browser-to-OpenGL bridge is still being implemented and must be tested in the Forge 1.8.9 development client before it is considered working. Do not install or rename an MCEF JAR for this setup.
+The mod JAR bundles only the Java classes from `jcef-api` and `jcefmaven` (no transitive Gson/commons/JOGL jars), so it does not conflict with Forge's own libraries. Native Chromium files stay outside the JAR.
+
+### Native bundle
+
+The native bundle is pre-extracted at `forge/jcef-bundle/`; the mod does not download or unpack native files at runtime. For development, `forge/runClient` finds it there (the game directory is `forge/run/`, and the parent directory is checked).
+
+For a normal installation, copy the extracted Windows amd64 JCEF bundle to `<gameDir>/jcef-bundle/` (including `jcef.dll`, `libcef.dll`, `chrome_elf.dll`, `jcef_helper.exe`, CEF resources and `locales/`), or set the system property `-Delyx.jcef.bundle=<path>`. Startup validates the 64-bit JVM and required bundle files, then adds the bundle and Java AWT native directory to the process `PATH` and `java.library.path`.
 
 ## Current native features
 
 - FPS and player-coordinate HUD.
 - **F8** toggles the HUD.
-- **Right Shift** opens the ELYX interface screen (browser integration in progress).
+- **Right Shift** opens the ELYX interface screen.
 
 The module cards and settings in the HTML interface are still interface prototypes; their toggles do not activate Minecraft features yet.
 
@@ -39,14 +49,12 @@ cd forge
 ./gradlew runClient
 ```
 
-The first Gradle build resolves JCEF and its Java dependencies. JCEF native Chromium files are downloaded separately on first browser initialization.
+The built mod JAR is placed in `forge/build/libs/` and includes the JCEF Java classes.
 
-To verify that JCEF can initialize and display the existing ELYX HTML before integrating it with Minecraft, run this from `forge/`:
+To run a standalone JCEF window test from the built mod JAR (diagnostic only):
 
 ```bash
 ./gradlew runJcefTest
 ```
 
-This opens a separate test window. Close it normally after checking that the interface appears. This is a diagnostic step; it does not yet mean the browser is embedded in the Minecraft screen.
-
-The built mod JAR is placed in `forge/build/libs/`.
+The browser state (HTML extraction, cache and CEF log) is stored in `<gameDir>/elyx-browser/`.

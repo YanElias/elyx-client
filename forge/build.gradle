@@ -31,11 +31,25 @@ minecraft {
     mappings = "stable_20"
 }
 
-dependencies {
-    // JCEF (Chromium Embedded Framework) - Java 8 compatible.
-    // Off-screen rendering will feed the browser frame into a Minecraft OpenGL texture.
-    compile 'me.friwi:jcefmaven:152.0.6'
+configurations {
+    // JCEF 152.0.6 is Java 8 compatible. Only jcef-api and jcefmaven are
+    // needed because the native bundle is shipped/placed locally and
+    // setSkipInstallation(true) avoids the downloader/extractor path.
+    // Transitive dependencies (Gson 2.11, commons-compress, JOGL, ...)
+    // must stay out of the Forge 1.8.9 launch classpath.
+    browser {
+        transitive = false
+    }
 }
+
+dependencies {
+    browser 'me.friwi:jcefmaven:152.0.6'
+    browser 'me.friwi:jcef-api:jcef-17e805a+cef-152.0.6+g708dc14+chromium-152.0.7977.83'
+}
+
+// Compile against JCEF without adding it to the runtime/launch classpath:
+// the classes are merged into the mod JAR below instead.
+sourceSets.main.compileClasspath += configurations.browser
 
 processResources {
     inputs.property "version", project.version
@@ -56,12 +70,26 @@ processResources {
     }
 }
 
-// Opens the ELYX HTML in a standalone JCEF window to verify native startup.
-// ForgeGradle 2.1 does not automatically compile source classes for JavaExec.
+// Stage JCEF Java classes without their META-INF metadata so they can be
+// bundled in the mod JAR (FML only accepts the mod's own manifest).
+task stageBrowserClasses(type: Copy) {
+    from {
+        configurations.browser.collect { zipTree(it) }
+    }
+    exclude 'META-INF/**'
+    exclude 'module-info.class'
+    into "$buildDir/browser-classes"
+}
+
+jar {
+    dependsOn stageBrowserClasses
+    from "$buildDir/browser-classes"
+}
+
+// Opens the ELYX HTML in a standalone JCEF window from the built mod JAR to
+// verify that the merged JCEF classes and local native bundle work.
 task runJcefTest(type: JavaExec) {
-    dependsOn classes
-    // Use explicit Gradle 2.x output paths: ForgeGradle 2.1 can omit the
-    // compiled main classes from JavaExec's runtimeClasspath.
-    classpath = files(sourceSets.main.output.classesDir, sourceSets.main.output.resourcesDir, configurations.runtime)
+    dependsOn jar
+    classpath = files(jar.archivePath)
     main = 'com.elyx.client.JcefSmokeTest'
 }

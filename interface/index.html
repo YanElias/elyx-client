@@ -366,6 +366,7 @@ function render(){
  });
 }
 
+function syncModalTitle(){if(document.body.classList.contains('ingame')){document.title='ELYX Client'+(document.getElementById('modal').classList.contains('show')?' [modal]':'')}}
 function openConfig(id){
  editing=modules.find(m=>m.id===id);draft=Object.assign({},editing.config);
  document.getElementById('modalTitle').innerHTML=editing.name.toUpperCase()+' <span>OPTIONS</span>';
@@ -379,11 +380,11 @@ function openConfig(id){
   else{input=document.createElement('input');input.type='checkbox';input.checked=(typeof draft[key] !== 'undefined' ? draft[key] : true);input.onchange=()=>draft[key]=input.checked}
   row.append(label,input);area.append(row);
  });
- document.getElementById('modal').classList.add('show');
+ document.getElementById('modal').classList.add('show');syncModalTitle();
 }
 function saveConfig(){if(!editing)return;editing.config=Object.assign({},draft);persist();closeModal();toast('Module settings saved')}
-function closeModal(){document.getElementById('modal').classList.remove('show');editing=null}
-function setScale(value){document.querySelector('.window').style.transform=`scale(\${Number(value)/100})`;localStorage.setItem('elyx_scale',value)}
+function closeModal(){document.getElementById('modal').classList.remove('show');editing=null;syncModalTitle()}
+function setScale(value){document.querySelector('.window').style.transform='scale('+(Number(value)/100)+')';localStorage.setItem('elyx_scale',value)}
 function saveGeneral(key,value){localStorage.setItem('elyx_'+key,String(value));document.body.classList.toggle('no-animations',key==='animations'&&!value);toast(value?'Enabled':'Disabled')}
 function setAccent(value){
  var style=document.getElementById('elyxAccentOverride');
@@ -411,7 +412,7 @@ function renderProfiles(){
   actions.append(load,del);row.append(title,actions);area.append(row);
  });
 }
-function about(){document.getElementById('modalTitle').innerHTML='ELYX <span>CLIENT</span>';document.getElementById('modalDescription').textContent='ELYX Client 0.4.0 · Minecraft 1.8.9 · In-game HTML interface.';document.getElementById('configControls').innerHTML='';document.getElementById('modal').classList.add('show')}
+function about(){document.getElementById('modalTitle').innerHTML='ELYX <span>CLIENT</span>';document.getElementById('modalDescription').textContent='ELYX Client 0.4.0 · Minecraft 1.8.9 · In-game HTML interface.';document.getElementById('configControls').innerHTML='';document.getElementById('modal').classList.add('show');syncModalTitle()}
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.getElementById('modal').classList.contains('show'))closeModal();else closeClient()}});
 var sidebarMode=localStorage.getItem('elyx_sidebar_mode')==='true'||localStorage.getItem('yellu_sidebar_mode')==='true';document.getElementById('sidebarModeSetting').checked=sidebarMode;document.getElementById('client').classList.toggle('sidebar-mode',sidebarMode);
