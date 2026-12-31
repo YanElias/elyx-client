@@ -8,6 +8,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.Deque;
 import java.util.LinkedHashMap;
@@ -26,12 +27,19 @@ import com.google.gson.reflect.TypeToken;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.gui.GuiMultiplayer;
+import net.minecraft.client.gui.GuiSelectWorld;
 import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.entity.boss.BossStatus;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
+import net.minecraft.scoreboard.Score;
+import net.minecraft.scoreboard.ScoreObjective;
+import net.minecraft.scoreboard.ScorePlayerTeam;
+import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.ScreenShotHelper;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
@@ -58,7 +66,7 @@ import org.lwjgl.opengl.GL11;
 public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandler {
     private static final int MODULE_VIEW_WIDTH = 384;
     private static final int MODULE_VIEW_HEIGHT = 256;
-    private static final long DATA_UPDATE_INTERVAL_MS = 200L;
+    private static final long DATA_UPDATE_INTERVAL_MS = 50L;
     private static final long CPS_WINDOW_MS = 1000L;
     private static final ElyxModuleManager INSTANCE = new ElyxModuleManager();
     private static final Logger LOG = LogManager.getLogger();
@@ -88,6 +96,7 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         transient int textureWidth;
         transient int textureHeight;
         transient long renderedSequence;
+        transient String lastUpdateScript;
     }
 
     private final Map<String, ModuleState> states = new LinkedHashMap<String, ModuleState>();
@@ -109,6 +118,8 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
     private boolean sneakLatched;
     private Float originalGamma;
     private Float originalFov;
+    private Integer originalFpsLimit;
+    private Integer originalParticleSetting;
 
     private ElyxModuleManager() {
     }
@@ -180,19 +191,26 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         if (state == null) {
             throw new IllegalArgumentException("Unknown ELYX module: " + id);
         }
+        boolean configChanged = false;
         if (config != null) {
             Object waypoints = state.config.get("waypoints");
-            state.config = new LinkedHashMap<String, Object>(config);
-            if ("waypoints".equals(id) && !state.config.containsKey("waypoints")
+            Map<String, Object> nextConfig = new LinkedHashMap<String, Object>(config);
+            if ("waypoints".equals(id) && !nextConfig.containsKey("waypoints")
                     && waypoints != null) {
-                state.config.put("waypoints", waypoints);
+                nextConfig.put("waypoints", waypoints);
+            }
+            if (!state.config.equals(nextConfig)) {
+                state.config = nextConfig;
+                configChanged = true;
             }
         }
         if (state.enabled == enabled) {
             if (enabled) {
                 ensureBrowser(id, state);
             }
-            saveSettings();
+            if (configChanged) {
+                saveSettings();
+            }
             return;
         }
         state.enabled = enabled;
@@ -208,6 +226,17 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             restoreFeatureIfNeeded(id);
         }
         saveSettings();
+        syncMainInterfaceState(id, state);
+    }
+
+    private void syncMainInterfaceState(String id, ModuleState state) {
+        CefBrowser mainBrowser = browserManager.getBrowser();
+        if (mainBrowser == null || !mainBrowser.hasDocument()) {
+            return;
+        }
+        String script = "if(window.ELYXUpdateModuleFromJava){window.ELYXUpdateModuleFromJava("
+            + GSON.toJson(id) + "," + state.enabled + "," + GSON.toJson(state.config) + ");}";
+        mainBrowser.executeJavaScript(script, mainBrowser.getURL(), 0);
     }
 
     @Override
@@ -219,20 +248,53 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
                 callback.failure(400, "Expected a JSON object");
                 return true;
             }
+            if (!browser.equals(browserManager.getBrowser())) {
+                callback.failure(403, "Only the ELYX interface can change modules");
+                return true;
+            }
             message = parsed.getAsJsonObject();
         } catch (JsonSyntaxException error) {
             callback.failure(400, "Invalid bridge request JSON");
             return true;
         }
         if (!message.has("action") || !message.get("action").isJsonPrimitive()
-                || !message.get("action").getAsJsonPrimitive().isString()
-                || !"module".equals(message.get("action").getAsString())
-                || !message.has("id") || !message.get("id").isJsonPrimitive()
+                || !message.get("action").getAsJsonPrimitive().isString()) {
+            callback.failure(400, "Bridge action is missing or invalid");
+            return true;
+        }
+        String action = message.get("action").getAsString();
+        if ("getModules".equals(action)) {
+            if (!browser.equals(browserManager.getBrowser())) {
+                callback.failure(403, "Only the ELYX interface can read module state");
+                return true;
+            }
+            minecraft.addScheduledTask(new Runnable() {
+                @Override
+                public void run() {
+                    callback.success(GSON.toJson(moduleSnapshot()));
+                }
+            });
+            return true;
+        }
+        if (!"module".equals(action)) {
+            if (!browser.equals(browserManager.getBrowser())) {
+                callback.failure(403, "Only the ELYX interface can invoke client actions");
+                return true;
+            }
+            if (!"closeInterface".equals(action) && !"openHudEditor".equals(action)
+                    && !"openSingleplayer".equals(action) && !"openMultiplayer".equals(action)) {
+                callback.failure(400, "Unsupported ELYX client action: " + action);
+                return true;
+            }
+            scheduleClientAction(action, callback);
+            return true;
+        }
+        if (!message.has("id") || !message.get("id").isJsonPrimitive()
                 || !message.get("id").getAsJsonPrimitive().isString()
                 || !message.has("enabled") || !message.get("enabled").isJsonPrimitive()
                 || !message.get("enabled").getAsJsonPrimitive().isBoolean()
                 || (message.has("config") && !message.get("config").isJsonObject())) {
-            callback.failure(400, "Unsupported or incomplete ELYX bridge request");
+            callback.failure(400, "Module request is incomplete or invalid");
             return true;
         }
         final String id = message.get("id").getAsString();
@@ -255,6 +317,47 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             }
         });
         return true;
+    }
+
+    private void scheduleClientAction(final String action, final CefQueryCallback callback) {
+        minecraft.addScheduledTask(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if ("closeInterface".equals(action)) {
+                        minecraft.displayGuiScreen(null);
+                    } else if ("openHudEditor".equals(action)) {
+                        minecraft.displayGuiScreen(new ElyxHudEditorScreen(true));
+                    } else if ("openSingleplayer".equals(action)) {
+                        minecraft.displayGuiScreen(new GuiSelectWorld(minecraft.currentScreen));
+                    } else if ("openMultiplayer".equals(action)) {
+                        minecraft.displayGuiScreen(new GuiMultiplayer(minecraft.currentScreen));
+                    }
+                    callback.success("ok");
+                } catch (RuntimeException error) {
+                    callback.failure(500, error.getMessage() == null
+                        ? error.getClass().getSimpleName() : error.getMessage());
+                }
+            }
+        });
+    }
+
+    private Map<String, Object> moduleSnapshot() {
+        Map<String, Object> snapshot = new LinkedHashMap<String, Object>();
+        for (String id : browserManager.getModuleIds()) {
+            ModuleState state = states.get(id);
+            if (state == null) {
+                continue;
+            }
+            Map<String, Object> value = new LinkedHashMap<String, Object>();
+            value.put("enabled", Boolean.valueOf(state.enabled));
+            value.put("config", state.config);
+            value.put("x", Double.valueOf(state.x));
+            value.put("y", Double.valueOf(state.y));
+            value.put("scale", Double.valueOf(state.scale));
+            snapshot.put(id, value);
+        }
+        return snapshot;
     }
 
     @SuppressWarnings("unchecked")
@@ -378,6 +481,7 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         if (state.browser != null) {
             return;
         }
+        updateViewport(minecraft);
         ElyxBrowserManager manager = browserManager;
         if (manager.getClient() == null) {
             try {
@@ -405,24 +509,49 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             clampPosition(state);
             return;
         }
-        String[] ids = browserManager.getModuleIds();
-        int index = 0;
-        for (; index < ids.length; index++) {
-            if (ids[index].equals(id)) {
-                break;
+        int columns = Math.max(1, Math.min(4, (viewportWidth - 16) / 180));
+        int rows = Math.max(1, (viewportHeight - 16) / 80);
+        int slots = columns * rows;
+        for (int slot = 0; slot < slots; slot++) {
+            double x = 8.0D + (slot % columns) * 180.0D;
+            double y = 8.0D + (slot / columns) * 80.0D;
+            boolean occupied = false;
+            for (Map.Entry<String, ModuleState> entry : states.entrySet()) {
+                ModuleState other = entry.getValue();
+                if (!entry.getKey().equals(id) && other.enabled
+                        && other.x >= 0.0D && other.y >= 0.0D
+                        && Math.abs(other.x - x) < 160.0D
+                        && Math.abs(other.y - y) < 72.0D) {
+                    occupied = true;
+                    break;
+                }
+            }
+            if (!occupied) {
+                state.x = x;
+                state.y = y;
+                clampPosition(state);
+                return;
             }
         }
-        state.x = 8.0D + (index % 4) * 112.0D;
-        state.y = 8.0D + ((index / 4) % 5) * 44.0D;
+        int activeCount = 0;
+        for (ModuleState other : states.values()) {
+            if (other.enabled) {
+                activeCount++;
+            }
+        }
+        state.x = 8.0D + (activeCount % columns) * 180.0D;
+        state.y = 8.0D + ((activeCount / columns) % rows) * 80.0D;
         clampPosition(state);
     }
 
     private void clampPosition(ModuleState state) {
         if (state.x >= 0.0D) {
-            state.x = Math.min(state.x, Math.max(0, viewportWidth - 80));
+            state.x = Math.min(state.x,
+                Math.max(0, viewportWidth - (int) (240.0D * state.scale)));
         }
         if (state.y >= 0.0D) {
-            state.y = Math.min(state.y, Math.max(0, viewportHeight - 40));
+            state.y = Math.min(state.y,
+                Math.max(0, viewportHeight - (int) (120.0D * state.scale)));
         }
         state.scale = Math.max(0.25D, Math.min(3.0D, state.scale));
     }
@@ -439,6 +568,7 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         state.textureWidth = 0;
         state.textureHeight = 0;
         state.renderedSequence = 0L;
+        state.lastUpdateScript = null;
     }
 
     private void updateModulePage(Minecraft mc, String id, ModuleState state) {
@@ -450,18 +580,24 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         String config = GSON.toJson(state.config);
         String script = "if(window.ELYXModule){var d=" + json + ";"
             + "var root=document.querySelector('#elyx-module,#module');"
-            + "var status=document.getElementById('elyx-unavailable');"
-            + "if(d.enabled===false){if(!status){status=document.createElement('div');"
-            + "status.id='elyx-unavailable';status.style.cssText='position:absolute;left:0;top:0;"
+            + "var statusNode=document.getElementById('elyx-unavailable');"
+            + "if(d.enabled===false){if(!statusNode){statusNode=document.createElement('div');"
+            + "statusNode.id='elyx-unavailable';statusNode.style.cssText='position:absolute;left:0;top:0;"
             + "padding:8px 10px;background:rgba(25,27,30,.9);border:1px solid #ffffff29;"
             + "border-radius:5px;color:#f1f1f1;font:11px Arial;max-width:260px;';"
-            + "document.body.appendChild(status);}status.textContent=d.message||'Not implemented';"
-            + "if(root)root.style.visibility='hidden';}else{if(status)status.remove();"
+            + "document.body.appendChild(statusNode);}statusNode.textContent=d.message||'Not implemented';"
+            + "if(root)root.style.visibility='hidden';}else{if(statusNode&&statusNode.parentNode)"
+            + "statusNode.parentNode.removeChild(statusNode);"
             + "if(root)root.style.visibility='';}"
             + "window.ELYXModule.setVisible(true);"
             + "window.ELYXModule.setPosition(0,0);window.ELYXModule.setScale(1);"
+            + "if(typeof window.ELYXModule.setConfig==='function')"
             + "window.ELYXModule.setConfig(" + config + ");"
             + "window.ELYXModule.update(d);}";
+        if (script.equals(state.lastUpdateScript)) {
+            return;
+        }
+        state.lastUpdateScript = script;
         state.browser.executeJavaScript(script, state.url, 0);
     }
 
@@ -478,11 +614,11 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         }
         if ("keystrokes".equals(id) || "keystrokes-hud".equals(id)) {
             Map<String, Boolean> keys = new LinkedHashMap<String, Boolean>();
-            keys.put("W", Boolean.valueOf(Keyboard.isKeyDown(Keyboard.KEY_W)));
-            keys.put("A", Boolean.valueOf(Keyboard.isKeyDown(Keyboard.KEY_A)));
-            keys.put("S", Boolean.valueOf(Keyboard.isKeyDown(Keyboard.KEY_S)));
-            keys.put("D", Boolean.valueOf(Keyboard.isKeyDown(Keyboard.KEY_D)));
-            keys.put("SPACE", Boolean.valueOf(Keyboard.isKeyDown(Keyboard.KEY_SPACE)));
+            keys.put("W", Boolean.valueOf(mc.gameSettings.keyBindForward.isKeyDown()));
+            keys.put("A", Boolean.valueOf(mc.gameSettings.keyBindLeft.isKeyDown()));
+            keys.put("S", Boolean.valueOf(mc.gameSettings.keyBindBack.isKeyDown()));
+            keys.put("D", Boolean.valueOf(mc.gameSettings.keyBindRight.isKeyDown()));
+            keys.put("SPACE", Boolean.valueOf(mc.gameSettings.keyBindJump.isKeyDown()));
             data.put("keys", keys);
         } else if ("fps".equals(id)) {
             data.put("fps", Integer.valueOf(Minecraft.getDebugFPS()));
@@ -516,6 +652,18 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         } else if ("server-info".equals(id)) {
             data.put("address", serverAddress(mc));
             data.put("players", Integer.valueOf(playerCount(mc)));
+        } else if ("scoreboard".equals(id)) {
+            addScoreboardData(mc, data);
+        } else if ("tab-list".equals(id) || "tab-editor".equals(id)) {
+            data.put("players", tabPlayers(mc, state));
+        } else if ("boss-bar".equals(id)) {
+            if (BossStatus.bossName != null && BossStatus.statusBarTime > 0) {
+                data.put("name", BossStatus.bossName);
+                data.put("progress", Float.valueOf(BossStatus.healthScale * 100.0F));
+            } else {
+                data.put("name", "No active boss");
+                data.put("progress", Float.valueOf(0.0F));
+            }
         } else if ("item-counter".equals(id)) {
             ItemStack held = player.getHeldItem();
             data.put("count", Integer.valueOf(held == null ? 0 : held.stackSize));
@@ -528,13 +676,26 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             List<Map<String, Object>> waypoints = waypointData(player, state);
             data.put("items", waypoints);
             data.put("value", waypoints.size() + " saved");
-        } else if ("zoom".equals(id) || "fullbright".equals(id)
+        } else if ("zoom".equals(id) || "fov-changer".equals(id) || "fullbright".equals(id)
                 || "crosshair".equals(id) || "screenshot".equals(id)) {
             data.put("active", Boolean.TRUE);
             if ("zoom".equals(id)) {
                 data.put("active", Boolean.valueOf(ZOOM_KEY.isKeyDown()));
+            } else if ("fov-changer".equals(id)) {
+                data.put("value", Math.round(mc.gameSettings.fovSetting) + " FOV");
+            } else if ("fullbright".equals(id)) {
+                data.put("value", Math.round(mc.gameSettings.gammaSetting) + " gamma");
             } else if ("screenshot".equals(id)) {
                 data.put("value", "Press F9 to capture");
+            }
+        } else if ("fps-limiter".equals(id) || "particles".equals(id)) {
+            data.put("active", Boolean.TRUE);
+            if ("fps-limiter".equals(id)) {
+                data.put("value", mc.gameSettings.limitFramerate + " FPS");
+            } else {
+                String[] particleLevels = {"All", "Decreased", "Minimal"};
+                int setting = Math.max(0, Math.min(2, mc.gameSettings.particleSetting));
+                data.put("value", particleLevels[setting] + " particles");
             }
         } else if ("target-hud".equals(id) || "reach-display".equals(id)
                 || "block-info".equals(id)) {
@@ -560,9 +721,12 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             || "item-counter".equals(id) || "toggle-sprint".equals(id)
             || "toggle-sneak".equals(id) || "target-hud".equals(id)
             || "reach-display".equals(id) || "block-info".equals(id)
+            || "scoreboard".equals(id) || "tab-list".equals(id)
+            || "tab-editor".equals(id) || "boss-bar".equals(id)
             || "crosshair".equals(id) || "waypoints".equals(id)
             || "screenshot".equals(id) || "zoom".equals(id)
-            || "fullbright".equals(id);
+            || "fullbright".equals(id) || "fov-changer".equals(id)
+            || "fps-limiter".equals(id) || "particles".equals(id);
     }
 
     private static String direction(float yaw) {
@@ -592,6 +756,50 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         }
         Collection<NetworkPlayerInfo> players = mc.getNetHandler().getPlayerInfoMap();
         return players == null ? 0 : players.size();
+    }
+
+    private static void addScoreboardData(Minecraft mc, Map<String, Object> data) {
+        Scoreboard scoreboard = mc.theWorld.getScoreboard();
+        ScoreObjective objective = scoreboard.getObjectiveInDisplaySlot(1);
+        List<String> lines = new ArrayList<String>();
+        if (objective != null) {
+            List<Score> scores = new ArrayList<Score>(scoreboard.getSortedScores(objective));
+            Collections.reverse(scores);
+            for (Score score : scores) {
+                if (score.getPlayerName().startsWith("#")) {
+                    continue;
+                }
+                String playerName = ScorePlayerTeam.formatPlayerName(
+                    scoreboard.getPlayersTeam(score.getPlayerName()), score.getPlayerName());
+                lines.add(playerName + " " + score.getScorePoints());
+                if (lines.size() == 15) {
+                    break;
+                }
+            }
+            data.put("title", objective.getDisplayName());
+        } else {
+            data.put("title", "No scoreboard");
+        }
+        data.put("lines", lines);
+    }
+
+    private static List<Map<String, Object>> tabPlayers(Minecraft mc, ModuleState state) {
+        List<Map<String, Object>> players = new ArrayList<Map<String, Object>>();
+        if (mc.getNetHandler() == null) {
+            return players;
+        }
+        boolean showPing = !Boolean.FALSE.equals(state.config.get("setting0"));
+        for (NetworkPlayerInfo info : mc.getNetHandler().getPlayerInfoMap()) {
+            Map<String, Object> player = new LinkedHashMap<String, Object>();
+            String name = info.getGameProfile().getName();
+            if (showPing && info.getResponseTime() >= 0) {
+                name += "  " + info.getResponseTime() + " ms";
+            }
+            player.put("name", name);
+            player.put("ping", Integer.valueOf(info.getResponseTime()));
+            players.add(player);
+        }
+        return players;
     }
 
     private static List<Map<String, Object>> armorItems(EntityPlayerSP player) {
@@ -742,6 +950,7 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         }
         applyFullbright(mc);
         applyZoom(mc);
+        applyPerformanceFeatures(mc);
     }
 
     private void handleFeatureKeys(Minecraft mc) {
@@ -790,19 +999,48 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
     }
 
     private void applyZoom(Minecraft mc) {
-        ModuleState state = states.get("zoom");
-        boolean zooming = state != null && state.enabled
-            && ZOOM_KEY.isKeyDown();
-        if (zooming) {
+        ModuleState zoom = states.get("zoom");
+        ModuleState fov = states.get("fov-changer");
+        boolean zooming = zoom != null && zoom.enabled && ZOOM_KEY.isKeyDown();
+        boolean changingFov = fov != null && fov.enabled;
+        if (zooming || changingFov) {
             if (originalFov == null) {
                 originalFov = Float.valueOf(mc.gameSettings.fovSetting);
             }
-            double configured = configNumber(state, "setting0", 50.0D);
-            float zoomFov = (float) Math.max(10.0D, Math.min(70.0D, configured));
-            mc.gameSettings.fovSetting = zoomFov;
+            double configured = zooming
+                ? configNumber(zoom, "setting0", 50.0D)
+                : 30.0D + configNumber(fov, "setting0", 50.0D) * 0.8D;
+            mc.gameSettings.fovSetting = (float) Math.max(10.0D, Math.min(110.0D, configured));
         } else if (originalFov != null) {
             mc.gameSettings.fovSetting = originalFov.floatValue();
             originalFov = null;
+        }
+    }
+
+    private void applyPerformanceFeatures(Minecraft mc) {
+        ModuleState limiter = states.get("fps-limiter");
+        if (limiter != null && limiter.enabled) {
+            if (originalFpsLimit == null) {
+                originalFpsLimit = Integer.valueOf(mc.gameSettings.limitFramerate);
+            }
+            int limit = (int) configNumber(limiter, "setting0", 144.0D);
+            mc.gameSettings.limitFramerate = Math.max(30, Math.min(300, limit));
+        } else if (originalFpsLimit != null) {
+            mc.gameSettings.limitFramerate = originalFpsLimit.intValue();
+            originalFpsLimit = null;
+        }
+
+        ModuleState particles = states.get("particles");
+        boolean particleControl = particles != null && particles.enabled;
+        if (particleControl) {
+            if (originalParticleSetting == null) {
+                originalParticleSetting = Integer.valueOf(mc.gameSettings.particleSetting);
+            }
+            int amount = (int) configNumber(particles, "setting0", 100.0D);
+            mc.gameSettings.particleSetting = amount >= 67 ? 0 : amount >= 34 ? 1 : 2;
+        } else if (originalParticleSetting != null) {
+            mc.gameSettings.particleSetting = originalParticleSetting.intValue();
+            originalParticleSetting = null;
         }
     }
 
@@ -816,7 +1054,9 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             minecraft.gameSettings.gammaSetting = originalGamma.floatValue();
             originalGamma = null;
         }
-        if ("zoom".equals(id) && originalFov != null && minecraft != null) {
+        if (("zoom".equals(id) || "fov-changer".equals(id))
+                && !isEnabled("zoom") && !isEnabled("fov-changer")
+                && originalFov != null && minecraft != null) {
             minecraft.gameSettings.fovSetting = originalFov.floatValue();
             originalFov = null;
         }
@@ -841,6 +1081,14 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         if (originalFov != null) {
             minecraft.gameSettings.fovSetting = originalFov.floatValue();
             originalFov = null;
+        }
+        if (originalFpsLimit != null) {
+            minecraft.gameSettings.limitFramerate = originalFpsLimit.intValue();
+            originalFpsLimit = null;
+        }
+        if (originalParticleSetting != null) {
+            minecraft.gameSettings.particleSetting = originalParticleSetting.intValue();
+            originalParticleSetting = null;
         }
         if (minecraft.thePlayer != null) {
             if (!isEnabled("toggle-sprint")) {
@@ -948,6 +1196,7 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
     public void updateModuleScale(String id, double scale) {
         ModuleState state = requireState(id);
         state.scale = Math.max(0.25D, Math.min(3.0D, scale));
+        clampPosition(state);
     }
 
     public double getModuleScale(String id) {
@@ -984,6 +1233,42 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             }
         }
         return enabled;
+    }
+
+    public List<String> getAllModuleIds() {
+        List<String> ids = new ArrayList<String>();
+        for (String id : browserManager.getModuleIds()) {
+            ids.add(id);
+        }
+        return ids;
+    }
+
+    public void toggleModule(String id) {
+        ModuleState state = requireState(id);
+        try {
+            setModule(id, !state.enabled, state.config);
+        } catch (IOException error) {
+            LOG.error("[ELYX-Modules] Could not toggle module " + id, error);
+        }
+    }
+
+    public void resetModulePositions() {
+        for (String id : browserManager.getModuleIds()) {
+            ModuleState state = states.get(id);
+            if (state == null) {
+                continue;
+            }
+            state.x = -1.0D;
+            state.y = -1.0D;
+            if (state.enabled) {
+                assignDefaultPosition(id, state);
+            }
+        }
+        try {
+            saveSettings();
+        } catch (IOException error) {
+            LOG.error("[ELYX-Modules] Could not reset module positions", error);
+        }
     }
 
     public void saveChanges() throws IOException {

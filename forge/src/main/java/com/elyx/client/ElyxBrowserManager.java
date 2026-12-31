@@ -644,6 +644,17 @@ public final class ElyxBrowserManager {
                 in.close();
             }
         }
+        String themeResource = "/assets/elyx/modules/module-theme.css";
+        InputStream theme = ElyxBrowserManager.class.getResourceAsStream(themeResource);
+        if (theme == null) {
+            throw new IOException("Packaged ELYX module theme not found: " + themeResource);
+        }
+        try {
+            Files.copy(theme, new File(targetRoot, "module-theme.css").toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            theme.close();
+        }
         return targetRoot;
     }
 

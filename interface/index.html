@@ -120,7 +120,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
 body.ingame .scene,body.ingame .shade,body.ingame #home{display:none!important}
 body.ingame #client{display:flex;background:transparent}
 body.ingame #client .window{width:94vw;max-width:1080px;height:92vh;max-height:680px}
-body.ingame .close{display:none}
+body.ingame .close{display:block}
 #client.sidebar-mode{align-items:stretch;justify-content:flex-start;background:rgba(0,0,0,0.200)}
 #client.sidebar-mode .window{width:94vw;max-width:450px;height:100vh;max-height:100vh;margin:0 auto 0 0;border-radius:0 12px 12px 0;border-left:0;box-shadow:12px 0 42px rgba(0,0,0,0.533)}
 #client.sidebar-mode .header{height:54px;padding:0 12px;gap:10px}
@@ -162,13 +162,13 @@ body.ingame{background:transparent}
 
 <section id="home">
   <div class="corner-left"><button class="window-button" title="Minimizar" onclick="minimizeClient()">−</button></div>
-  <div class="corner-right"><button class="window-button" title="Fechar" onclick="toast('Feche a aba para sair.')">×</button></div>
+  <div class="corner-right"><button class="window-button" title="Fechar" onclick="closeGameScreen()">×</button></div>
   <div class="home-center">
     <div class="logo">E</div>
     <div class="logo-name">ELYX <span>CLIENT</span></div>
     <div class="home-buttons">
-      <button class="home-button" onclick="toast('Tela de mundos ainda não implementada.')">Singleplayer</button>
-      <button class="home-button" onclick="toast('Lista de servidores ainda não implementada.')">Multiplayer</button>
+      <button class="home-button" onclick="clientAction('openSingleplayer')">Singleplayer</button>
+      <button class="home-button" onclick="clientAction('openMultiplayer')">Multiplayer</button>
     </div>
   </div>
   <div class="home-bottom">
@@ -192,7 +192,7 @@ body.ingame{background:transparent}
       <button class="tab" data-page="profiles" onclick="setPage('profiles')">PROFILES</button>
     </div>
     <div class="runtime-status"><span class="runtime-dot"></span> IN-GAME · ESC TO CLOSE</div>
-    <button class="close" onclick="closeClient()">×</button>
+    <button class="close" onclick="closeGameScreen()">×</button>
   </header>
 
   <div class="body" id="modsPage">
@@ -226,6 +226,7 @@ body.ingame{background:transparent}
     <div class="setting"><div>Interface animations<small>Enable visual transitions.</small></div><input id="animationsSetting" type="checkbox" checked onchange="saveGeneral('animations',this.checked)"></div>
     <div class="setting"><div>Accent color<small>Choose the interface highlight color.</small></div><select onchange="setAccent(this.value)"><option value="#e8c94b">Yellow</option><option value="#d5d5d5">Silver</option><option value="#d9a45c">Amber</option></select></div>
     <div class="setting"><div>Compact sidebar mode<small>Use a narrower Badlion-style module rail. This is optional.</small></div><input id="sidebarModeSetting" type="checkbox" onchange="setSidebarMode(this.checked)"></div>
+    <div class="setting"><div>HUD Editor<small>Select, move, scale and toggle individual HUD modules.</small></div><button onclick="openHudEditor()">OPEN</button></div>
     <div class="setting"><div>Reset modules<small>Restore all module settings.</small></div><button onclick="resetModules()">RESET</button></div>
   </div>
 
@@ -329,14 +330,45 @@ var profiles={};try{profiles=JSON.parse(localStorage.getItem('elyx_profiles')||l
 
 function persist(){var data={};modules.forEach(m=>data[m.id]={on:m.on,favorite:m.favorite,config:m.config});localStorage.setItem('elyx_modules',JSON.stringify(data))}
 function toast(msg){var el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove('show'),1900)}
+function clientAction(action){
+ if(!document.body.classList.contains('ingame')||typeof window.cefQuery!=='function'){
+  toast('This action is available in Minecraft.');return;
+ }
+ window.cefQuery({request:JSON.stringify({action:action}),persistent:false,
+  onSuccess:function(){},onFailure:function(code,message){toast('Minecraft action failed: '+message)}
+ });
+}
+function openHudEditor(){clientAction('openHudEditor')}
+function closeGameScreen(){closeClient();clientAction('closeInterface')}
+function moduleKey(m){return m.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
 function syncModule(m){
  if(!document.body.classList.contains('ingame')||typeof window.cefQuery!=='function')return;
- var id=m.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ var id=moduleKey(m);
  window.cefQuery({request:JSON.stringify({action:'module',id:id,enabled:!!m.on,config:m.config||{}}),persistent:false,
   onSuccess:function(){},onFailure:function(code,message){toast('Module sync failed: '+message)}
  });
 }
 function syncAllModules(){modules.forEach(syncModule)}
+function syncAllModulesFromJava(){
+ if(!document.body.classList.contains('ingame')||typeof window.cefQuery!=='function')return;
+ window.cefQuery({request:JSON.stringify({action:'getModules'}),persistent:false,
+  onSuccess:function(response){
+   var states;
+   try{states=JSON.parse(response)}catch(error){toast('Could not read saved module settings');return}
+   modules.forEach(function(m){var state=states[moduleKey(m)];if(state){
+    m.on=!!state.enabled;m.config=Object.assign({},m.config||{},state.config||{});
+   }});
+   persist();render();syncAllModules();
+  },
+  onFailure:function(code,message){toast('Module state sync failed: '+message)}
+ });
+}
+window.ELYXUpdateModuleFromJava=function(id,enabled,config){
+ var m=modules.find(function(item){return moduleKey(item)===id});
+ if(!m)return;
+ m.on=!!enabled;m.config=Object.assign({},m.config||{},config||{});
+ persist();render();
+};
 function minimizeClient(){document.getElementById('home').style.display='none';closeClient();document.getElementById('minimized').classList.add('visible')}
 function restoreClient(){document.getElementById('home').style.display='block';document.getElementById('minimized').classList.remove('visible')}
 function openClient(page){if(!page)page='mods';document.getElementById('client').classList.add('open');setPage(page);render()}
@@ -384,7 +416,15 @@ function openConfig(id){
   var key='setting'+index,row=document.createElement('div');row.className='config-row';
   var label=document.createElement('label');label.textContent=name;var input;
   if(name==='Message'){input=document.createElement('input');input.type='text';input.value=(typeof draft[key] !== 'undefined' ? draft[key] : 'gg');input.oninput=()=>draft[key]=input.value}
-  else if(/level|size|opacity|speed|thickness|gap|intensity|places|duration|degrees|value/i.test(name)){input=document.createElement('input');input.type='range';input.min=0;input.max=100;input.value=(typeof draft[key] !== 'undefined' ? draft[key] : 50);input.oninput=()=>draft[key]=Number(input.value)}
+  else if(/level|size|opacity|speed|thickness|gap|intensity|places|duration|degrees|value|limit|amount/i.test(name)){
+   input=document.createElement('input');input.type='range';input.min=0;input.max=100;
+   var defaultValue=50;
+   if(name==='FPS limit'){input.min=30;input.max=300;defaultValue=144}
+   else if(name==='FOV value'){input.min=30;input.max=110;defaultValue=70}
+   else if(name==='Brightness level'){defaultValue=100}
+   input.value=(typeof draft[key] !== 'undefined' ? draft[key] : defaultValue);
+   input.oninput=()=>draft[key]=Number(input.value)
+  }
   else{input=document.createElement('input');input.type='checkbox';input.checked=(typeof draft[key] !== 'undefined' ? draft[key] : true);input.onchange=()=>draft[key]=input.checked}
   row.append(label,input);area.append(row);
  });
@@ -422,7 +462,7 @@ function renderProfiles(){
 }
 function about(){document.getElementById('modalTitle').innerHTML='ELYX <span>CLIENT</span>';document.getElementById('modalDescription').textContent='ELYX Client 0.4.0 · Minecraft 1.8.9 · In-game HTML interface.';document.getElementById('configControls').innerHTML='';document.getElementById('modal').classList.add('show');syncModalTitle()}
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.getElementById('modal').classList.contains('show'))closeModal();else closeClient()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.getElementById('modal').classList.contains('show'))closeModal();else closeGameScreen()}});
 var sidebarMode=localStorage.getItem('elyx_sidebar_mode')==='true'||localStorage.getItem('yellu_sidebar_mode')==='true';document.getElementById('sidebarModeSetting').checked=sidebarMode;document.getElementById('client').classList.toggle('sidebar-mode',sidebarMode);
 var accent=localStorage.getItem('elyx_accent')||localStorage.getItem('yellu_accent');if(accent){setAccent(accent);var picker=document.querySelector('.setting select[onchange^="setAccent"]');if(picker)picker.value=accent}
 var animations=localStorage.getItem('elyx_animations')||localStorage.getItem('yellu_animations');if(animations==='false'){document.getElementById('animationsSetting').checked=false;document.body.classList.add('no-animations')}
@@ -432,7 +472,7 @@ if (/[?&]ingame=1(?:&|$)/.test(window.location.search)) {
   openClient('mods');
 }
 render();
-if(document.body.classList.contains('ingame'))syncAllModules();
+if(document.body.classList.contains('ingame'))syncAllModulesFromJava();
 </script>
 </body>
 </html>

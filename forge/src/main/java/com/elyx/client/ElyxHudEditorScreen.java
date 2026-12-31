@@ -18,11 +18,20 @@ public final class ElyxHudEditorScreen extends GuiScreen {
 
     private final ElyxModuleManager modules = ElyxModuleManager.get();
     private boolean previousOverlayVisibility;
+    private final boolean returnToInterface;
     private boolean dragging;
     private String selectedModule;
     private int scrollOffset;
     private double dragOffsetX;
     private double dragOffsetY;
+
+    public ElyxHudEditorScreen() {
+        this(false);
+    }
+
+    public ElyxHudEditorScreen(boolean returnToInterface) {
+        this.returnToInterface = returnToInterface;
+    }
 
     @Override
     public void initGui() {
@@ -36,29 +45,35 @@ public final class ElyxHudEditorScreen extends GuiScreen {
         modules.renderModules();
         drawRect(4, 4, SIDEBAR_WIDTH, height - 4, 0xD9101215);
         drawString(fontRendererObj, "ELYX HUD EDITOR", 12, 12, 0xFFE8C94B);
-        drawString(fontRendererObj, "Select a module, drag it, then save.", 12, 25, 0xFFBBBBBB);
+        drawString(fontRendererObj, "Select module; drag to move; Enter toggles.", 12, 25, 0xFFBBBBBB);
 
         drawRect(12, 44, 35, 60, 0xFF34373B);
         drawRect(41, 44, 64, 60, 0xFF34373B);
+        drawRect(70, 44, SIDEBAR_WIDTH - 8, 60, 0xFF34373B);
         drawString(fontRendererObj, "-", 21, 48, 0xFFFFFFFF);
         drawString(fontRendererObj, "+", 49, 48, 0xFFFFFFFF);
+        drawString(fontRendererObj, "RESET POS", 77, 48, 0xFFFFFFFF);
         if (selectedModule != null) {
-            drawString(fontRendererObj, selectedModule, 72, 48, 0xFFE8C94B);
+            drawString(fontRendererObj, "Selected: " + selectedModule, 12, 68, 0xFFE8C94B);
         }
 
-        List<String> enabled = modules.getEnabledModuleIds();
-        int visibleRows = Math.max(0, (height - 82) / ROW_HEIGHT);
-        int end = Math.min(enabled.size(), scrollOffset + visibleRows);
+        List<String> allModules = modules.getAllModuleIds();
+        int visibleRows = Math.max(0, (height - 102) / ROW_HEIGHT);
+        int end = Math.min(allModules.size(), scrollOffset + visibleRows);
         for (int i = scrollOffset; i < end; i++) {
-            int y = 68 + (i - scrollOffset) * ROW_HEIGHT;
-            boolean selected = enabled.get(i).equals(selectedModule);
+            int y = 88 + (i - scrollOffset) * ROW_HEIGHT;
+            String id = allModules.get(i);
+            boolean selected = id.equals(selectedModule);
+            boolean enabled = modules.isEnabled(id);
             drawRect(10, y, SIDEBAR_WIDTH - 8, y + ROW_HEIGHT - 1,
                 selected ? 0xFF44402C : 0xAA24272B);
-            drawString(fontRendererObj, enabled.get(i), 16, y + 5,
+            drawString(fontRendererObj, id, 16, y + 5,
                 selected ? 0xFFFFE477 : 0xFFE0E0E0);
+            drawString(fontRendererObj, enabled ? "ON" : "OFF",
+                SIDEBAR_WIDTH - 42, y + 5, enabled ? 0xFFE8C94B : 0xFF999999);
         }
-        if (enabled.isEmpty()) {
-            drawString(fontRendererObj, "No active modules", 12, 72, 0xFFAAAAAA);
+        if (allModules.isEmpty()) {
+            drawString(fontRendererObj, "No modules found", 12, 88, 0xFFAAAAAA);
         }
 
         if (selectedModule != null && modules.isEnabled(selectedModule)) {
@@ -83,16 +98,25 @@ public final class ElyxHudEditorScreen extends GuiScreen {
             return;
         }
         if (mouseX < SIDEBAR_WIDTH) {
-            if (mouseY >= 44 && mouseY < 61 && selectedModule != null) {
-                double scale = modules.getModuleScale(selectedModule);
-                modules.updateModuleScale(selectedModule, scale + (mouseX < 38 ? -0.1D : 0.1D));
-                modules.saveChanges();
+            if (mouseY >= 44 && mouseY < 61) {
+                if (mouseX >= 70) {
+                    modules.resetModulePositions();
+                } else if (selectedModule != null
+                        && (mouseX < 38 || mouseX >= 41 && mouseX < 65)) {
+                    double scale = modules.getModuleScale(selectedModule);
+                    modules.updateModuleScale(selectedModule,
+                        scale + (mouseX < 38 ? -0.1D : 0.1D));
+                    modules.saveChanges();
+                }
                 return;
             }
-            int index = scrollOffset + (mouseY - 68) / ROW_HEIGHT;
-            List<String> enabled = modules.getEnabledModuleIds();
-            if (mouseY >= 68 && index >= scrollOffset && index < enabled.size()) {
-                selectedModule = enabled.get(index);
+            int index = scrollOffset + (mouseY - 88) / ROW_HEIGHT;
+            List<String> allModules = modules.getAllModuleIds();
+            if (mouseY >= 88 && index >= scrollOffset && index < allModules.size()) {
+                selectedModule = allModules.get(index);
+                if (mouseX >= SIDEBAR_WIDTH - 48) {
+                    modules.toggleModule(selectedModule);
+                }
             }
             return;
         }
@@ -131,8 +155,8 @@ public final class ElyxHudEditorScreen extends GuiScreen {
         super.handleMouseInput();
         int wheel = Mouse.getEventDWheel();
         if (wheel != 0) {
-            int rowCount = Math.max(1, (height - 82) / ROW_HEIGHT);
-            int maxOffset = Math.max(0, modules.getEnabledModuleIds().size() - rowCount);
+            int rowCount = Math.max(1, (height - 102) / ROW_HEIGHT);
+            int maxOffset = Math.max(0, modules.getAllModuleIds().size() - rowCount);
             scrollOffset = Math.max(0, Math.min(maxOffset, scrollOffset + (wheel < 0 ? 1 : -1)));
         }
     }
@@ -141,6 +165,10 @@ public final class ElyxHudEditorScreen extends GuiScreen {
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
         if (keyCode == 1) {
             mc.displayGuiScreen(null);
+            return;
+        }
+        if ((keyCode == 28 || keyCode == 57) && selectedModule != null) {
+            modules.toggleModule(selectedModule);
             return;
         }
         super.keyTyped(typedChar, keyCode);
@@ -153,6 +181,9 @@ public final class ElyxHudEditorScreen extends GuiScreen {
             modules.saveChanges();
         } catch (IOException error) {
             LOG.error("[ELYX-Modules] Could not save HUD editor state", error);
+        }
+        if (returnToInterface && mc != null) {
+            mc.displayGuiScreen(new ElyxBrowserScreen());
         }
     }
 

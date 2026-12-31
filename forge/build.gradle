@@ -74,6 +74,7 @@ processResources {
         include 'pvp/**/*.html'
         include 'visual/**/*.html'
         include 'utility/**/*.html'
+        include 'module-theme.css'
         into 'assets/elyx/modules'
     }
 }
