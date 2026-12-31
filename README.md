@@ -41,4 +41,12 @@ cd forge
 
 The first Gradle build resolves JCEF and its Java dependencies. JCEF native Chromium files are downloaded separately on first browser initialization.
 
+To verify that JCEF can initialize and display the existing ELYX HTML before integrating it with Minecraft, run this from `forge/`:
+
+```bash
+./gradlew runJcefTest
+```
+
+This opens a separate test window. Close it normally after checking that the interface appears. This is a diagnostic step; it does not yet mean the browser is embedded in the Minecraft screen.
+
 The built mod JAR is placed in `forge/build/libs/`.
