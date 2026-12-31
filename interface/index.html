@@ -315,7 +315,7 @@ var definitions=[
 ['Potion HUD','⚗','HUD','A compact active-effects display.','New',['Show icons','Show duration']],
 ['Direction HUD','⌖','HUD','Displays direction and cardinal heading.','',['Show degrees','Show cardinal direction']],
 ['Coordinates HUD','⌖','HUD','Displays current coordinates in a compact panel.','',['Show XYZ','Copy coordinates']],
-['Keystrokes HUD','⌨','HUD','Shows keyboard and mouse input indicators.','',['Show mouse buttons','Show key labels']],
+['__reserved_removed_keystrokes_hud__','','HUD','','',[]],
 ['CPS Display','◉','PvP','Displays left and right clicks per second.','',['Left click counter','Right click counter']],
 ['Hit Counter','✦','PvP','Displays a visual count of registered hits.','New',['Show total','Reset each session']],
 ['Session Stats','▤','PvP','Shows simple session statistics.','New',['Show elapsed time','Show counters']]
@@ -323,7 +323,7 @@ var definitions=[
 
 function loadData(){try{return JSON.parse(localStorage.getItem('elyx_modules')||localStorage.getItem('yellu_modules')||'{}')}catch(e){return {}}}
 var saved=loadData();
-var modules=definitions.map((d,i)=>({id:i,name:d[0],icon:d[1],cat:d[2],desc:d[3],tag:d[4],on:(saved[i] && saved[i].on)||false,favorite:(saved[i] && saved[i].favorite)||false,config:(saved[i] && saved[i].config)||{}}));
+var modules=definitions.map((d,i)=>({id:i,name:d[0],icon:d[1],cat:d[2],desc:d[3],tag:d[4],on:(saved[i] && saved[i].on)||false,favorite:(saved[i] && saved[i].favorite)||false,config:(saved[i] && saved[i].config)||{},hidden:d[0]==='__reserved_removed_keystrokes_hud__'})).filter(m=>!m.hidden);
 var category='All',filter='All',editing=null,draft={};
 var profiles={};try{profiles=JSON.parse(localStorage.getItem('elyx_profiles')||localStorage.getItem('yellu_profiles')||'{}')}catch(e){}
 
