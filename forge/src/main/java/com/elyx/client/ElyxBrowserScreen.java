@@ -375,7 +375,7 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
         GlStateManager.popMatrix();
     }
 
-    private static void drawTexturedRect(float x, float y, float w, float h,
+    static void drawTexturedRect(float x, float y, float w, float h,
             float u0, float v0, float u1, float v1) {
         Tessellator tessellator = Tessellator.getInstance();
         WorldRenderer renderer = tessellator.getWorldRenderer();
@@ -407,7 +407,7 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
         popupTexHeight = h;
     }
 
-    private static void uploadTexture(int texture, ByteBuffer pixels, int w, int h,
+    static void uploadTexture(int texture, ByteBuffer pixels, int w, int h,
             boolean recreate) {
         if (pixels == null || w <= 0 || h <= 0) {
             return;

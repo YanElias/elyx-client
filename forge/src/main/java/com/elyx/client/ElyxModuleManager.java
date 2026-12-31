@@ -25,6 +25,7 @@ import com.google.gson.reflect.TypeToken;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.item.ItemStack;
@@ -40,6 +41,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.cef.CefClient;
 import org.cef.browser.CefBrowser;
+import org.cef.browser.ElyxOsrBrowser;
 import org.cef.callback.CefQueryCallback;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
@@ -67,6 +69,7 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         Map<String, Object> config = new LinkedHashMap<String, Object>();
 
         transient ElyxOsrBrowser browser;
+        transient String url;
         transient int texture;
         transient int textureWidth;
         transient int textureHeight;
@@ -80,7 +83,6 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
 
     private Minecraft minecraft;
     private File settingsFile;
-    private String browserUrl = "";
     private long startedAt;
     private long lastDataUpdate;
     private long lastWaypointKeyState;
@@ -288,11 +290,10 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
     }
 
     private void updateViewport(Minecraft mc) {
-        int newScale = Math.max(1, mc.gameSettings.guiScale == 0
-            ? 1 : Math.min(mc.displayWidth / Math.max(1, mc.getScaledWidth()),
-                mc.displayHeight / Math.max(1, mc.getScaledHeight())));
-        int newWidth = Math.max(1, mc.displayWidth / newScale);
-        int newHeight = Math.max(1, mc.displayHeight / newScale);
+        ScaledResolution resolution = new ScaledResolution(mc);
+        int newScale = resolution.getScaleFactor();
+        int newWidth = resolution.getScaledWidth();
+        int newHeight = resolution.getScaledHeight();
         if (newWidth == viewportWidth && newHeight == viewportHeight && newScale == scaleFactor) {
             return;
         }
@@ -323,8 +324,8 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             throw new IOException("JCEF module page or client is unavailable for " + id);
         }
         assignDefaultPosition(id, state);
-        browserUrl = page.toURI().toString();
-        state.browser = ElyxOsrBrowser.create(client, browserUrl, viewportWidth, viewportHeight);
+        state.url = page.toURI().toString();
+        state.browser = ElyxOsrBrowser.create(client, state.url, viewportWidth, viewportHeight);
         state.browser.setWindowVisibility(true);
         state.browser.setFocus(false);
     }
@@ -377,7 +378,7 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             + "window.ELYXModule.setPosition(0,0);window.ELYXModule.setScale(1);"
             + "window.ELYXModule.setConfig(" + config + ");"
             + "window.ELYXModule.update(" + json + ");}";
-        state.browser.executeJavaScript(script, browserUrl, 0);
+        state.browser.executeJavaScript(script, state.url, 0);
     }
 
     private Map<String, Object> collectData(Minecraft mc, String id, ModuleState state) {
