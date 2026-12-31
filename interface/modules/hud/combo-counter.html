@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ELYX | Combo Counter</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:transparent;overflow:hidden;font-family:Arial,Helvetica,sans-serif}
+#elyx-module{display:flex;align-items:baseline;gap:6px;width:max-content;color:#fff;text-shadow:1px 2px 3px #000;transform-origin:top left}
+#label{color:#ffd43b;font-size:13px;font-weight:700;letter-spacing:1px}
+#count{font-size:25px;font-weight:700}
+</style>
+</head>
+<body>
+<div id="elyx-module"><span id="label">COMBO</span><span id="count">0</span></div>
+<script>
+(()=>{
+const root=document.getElementById("elyx-module");
+const count=document.getElementById("count");
+let visible=true;
+window.ELYXModule={
+ id:"combo-counter",name:"Combo Counter",category:"HUD",
+ update(data){if(data&&data.combo!==undefined)count.textContent=String(data.combo)},
+ setPosition(x,y){root.style.position="absolute";root.style.left=(Number(x)||0)+"px";root.style.top=(Number(y)||0)+"px"},
+ setScale(scale){root.style.transform="scale("+Math.max(.25,Math.min(3,Number(scale)||1))+")"},
+ setVisible(value){visible=!!value;root.style.display=visible?"flex":"none"}
+};
+window.addEventListener("message",event=>{
+ const data=event.data;
+ if(!data||data.module!=="combo-counter")return;
+ if(data.type==="ELYX_MODULE_DATA")window.ELYXModule.update(data.payload);
+ if(data.type==="ELYX_MODULE_VISIBLE")window.ELYXModule.setVisible(data.visible);
+ if(data.type==="ELYX_MODULE_POSITION")window.ELYXModule.setPosition(data.x,data.y);
+ if(data.type==="ELYX_MODULE_SCALE")window.ELYXModule.setScale(data.scale);
+});
+})();
+</script>
+</body>
+</html>

@@ -1,1 +1,56 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ELYX | Boss Bar</title><style>:root{--a:#e8c94b}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;color:#f1f1f1;font:12px Arial}#module{position:absolute;left:0;top:0;pointer-events:none}.box{display:flex;flex-direction:column;gap:5px;padding:8px 10px;background:rgba(25,27,30,.88);border:1px solid #ffffff29;border-radius:5px;box-shadow:0 3px 12px #0005;white-space:nowrap}.title{color:var(--a);font-size:9px;font-weight:bold;letter-spacing:1px}.value{font-size:15px;font-weight:bold}.muted{color:#a5a7aa;font-size:10px}.row{display:flex;justify-content:space-between;gap:12px}.bar{height:4px;background:#ffffff24;border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--a)}</style><link rel="stylesheet" href="../module-theme.css"></head><body data-module="boss-bar"><div id="module"></div><script>(function(){const id="boss-bar",name="Boss Bar",cat="hud",root=document.getElementById("module");let data={};function el(t,c,s){let n=document.createElement(t);if(c)n.className=c;if(s!==undefined)n.textContent=String(s);return n}function render(){root.replaceChildren();if(data.visible===false)return;let b=el("div","box"),t=el("div","title",name.toUpperCase());b.append(t);const val=(k,d="--")=>data[k]===undefined?d:data[k];function row(k,v){let r=el("div","row");r.append(el("span","muted",k),el("b","",v));b.append(r)}switch(id){case"tab-list":case"tab-editor":(data.players||[]).slice(0,12).forEach(p=>b.append(el("div","",typeof p==="string"?p:p.name||"Player")));break;case"block-info":b.append(el("div","value",val("name")));break;case"boss-bar":b.append(el("div","",val("name","Boss")));let bar=el("div","bar"),i=el("i");i.style.width=Math.max(0,Math.min(100,+val("progress",0)))+"%";bar.append(i);b.append(bar);break;case"chat-time":b.append(el("div","muted",val("time")));b.append(el("div","",val("message","")));break;case"compass":b.append(el("div","value",val("direction")));b.append(el("div","muted",val("degrees")+"°"));break;case"memory":b.append(el("div","value",val("used")+" / "+val("total")));break;case"stopwatch":b.append(el("div","value",val("time","00:00")));break;case"item-counter":b.append(el("div","value",val("count",0)));b.append(el("div","muted",val("item","Item")));break;default:if(cat==="visual"){b.append(el("div","value",data.enabled?"ACTIVE":"READY"));if(data.value!==undefined)b.append(el("div","muted",data.value))}else{b.append(el("div","value",val("value","READY")))}}root.append(b)}window.ELYXModule={id,name,category:cat,settings:[],update:d=>{data=Object.assign({},data,d||{});render()},setPosition:(x,y)=>{root.style.left=Number(x||0)+"px";root.style.top=Number(y||0)+"px"},setScale:s=>{root.style.transform="scale("+Math.max(.25,Math.min(3,Number(s)||1))+")"},setVisible:v=>{data.visible=!!v;render()},render};addEventListener("message",e=>{let m=e.data;if(!m||m.module!==id)return;if(m.type==="ELYX_MODULE_DATA")window.ELYXModule.update(m.payload);if(m.type==="ELYX_MODULE_VISIBLE")window.ELYXModule.setVisible(m.visible);if(m.type==="ELYX_MODULE_POSITION")window.ELYXModule.setPosition(m.x,m.y);if(m.type==="ELYX_MODULE_SCALE")window.ELYXModule.setScale(m.scale)});render()})();</script></body></html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ELYX | Boss Bar</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;font-family:Arial,Helvetica,sans-serif}
+#elyx-module{position:absolute;top:0;left:0;width:300px;display:flex;flex-direction:column;align-items:center;gap:5px;transform-origin:top left;pointer-events:none;text-shadow:1px 2px 3px #000}
+#boss-name{color:#fff;font-size:14px;font-weight:700;white-space:nowrap}
+#boss-percent{color:#ffd43b;font-size:11px;font-weight:700}
+#track{width:100%;height:5px;background:rgba(0,0,0,.72);border-radius:2px;overflow:hidden;box-shadow:0 1px 3px #000}
+#fill{height:100%;width:100%;background:#ffd43b;transition:width .12s linear}
+</style>
+</head>
+<body>
+<div id="elyx-module">
+ <div id="boss-name">Boss</div>
+ <div id="boss-percent">100%</div>
+ <div id="track"><div id="fill"></div></div>
+</div>
+<script>
+(()=>{
+const root=document.getElementById("elyx-module");
+const name=document.getElementById("boss-name");
+const percent=document.getElementById("boss-percent");
+const fill=document.getElementById("fill");
+let data={name:"Boss",progress:100};
+function render(){
+ const value=Math.max(0,Math.min(100,Number(data.progress??100)));
+ name.textContent=String(data.name??"Boss");
+ percent.textContent=Math.round(value)+"%";
+ fill.style.width=value+"%";
+ root.style.display=data.visible===false?"none":"flex";
+}
+window.ELYXModule={
+ id:"boss-bar",name:"Boss Bar",category:"HUD",
+ update(value){data={...data,...(value||{})};render()},
+ setPosition(x,y){root.style.left=(Number(x)||0)+"px";root.style.top=(Number(y)||0)+"px"},
+ setScale(scale){root.style.transform="scale("+Math.max(.25,Math.min(3,Number(scale)||1))+")"},
+ setVisible(value){data.visible=!!value;render()}
+};
+window.addEventListener("message",event=>{
+ const message=event.data;
+ if(!message||message.module!=="boss-bar")return;
+ if(message.type==="ELYX_MODULE_DATA")window.ELYXModule.update(message.payload);
+ if(message.type==="ELYX_MODULE_VISIBLE")window.ELYXModule.setVisible(message.visible);
+ if(message.type==="ELYX_MODULE_POSITION")window.ELYXModule.setPosition(message.x,message.y);
+ if(message.type==="ELYX_MODULE_SCALE")window.ELYXModule.setScale(message.scale);
+});
+render();
+})();
+</script>
+</body>
+</html>
