@@ -162,7 +162,12 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         }
         state.enabled = enabled;
         if (enabled) {
-            ensureBrowser(id, state);
+            try {
+                ensureBrowser(id, state);
+            } catch (IOException error) {
+                state.enabled = false;
+                throw error;
+            }
         } else {
             closeBrowser(state);
             restoreFeatureIfNeeded(id);
@@ -309,14 +314,18 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         }
     }
 
-    private void ensureBrowser(String id, ModuleState state) throws Exception {
+    private void ensureBrowser(String id, ModuleState state) throws IOException {
         if (state.browser != null) {
             return;
         }
         ElyxBrowserManager manager = browserManager;
         if (manager.getClient() == null) {
-            manager.ensureStarted(minecraft, Math.max(1, minecraft.displayWidth),
-                Math.max(1, minecraft.displayHeight));
+            try {
+                manager.ensureStarted(minecraft, Math.max(1, minecraft.displayWidth),
+                    Math.max(1, minecraft.displayHeight));
+            } catch (Exception error) {
+                throw new IOException("Could not start the JCEF client", error);
+            }
         }
         File page = manager.getModulePage(id);
         CefClient client = manager.getClient();
