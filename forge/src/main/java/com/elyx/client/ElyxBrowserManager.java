@@ -25,8 +25,10 @@ import org.cef.CefApp;
 import org.cef.CefClient;
 import org.cef.CefSettings;
 import org.cef.browser.CefBrowser;
+import org.cef.browser.CefMessageRouter;
 import org.cef.browser.CefFrame;
 import org.cef.browser.ElyxOsrBrowser;
+import org.cef.callback.CefQueryCallback;
 import org.cef.callback.CefJSDialogCallback;
 import org.cef.handler.CefDisplayHandlerAdapter;
 import org.cef.handler.CefJSDialogHandler.JSDialogType;
@@ -34,6 +36,7 @@ import org.cef.handler.CefJSDialogHandlerAdapter;
 import org.cef.handler.CefLifeSpanHandlerAdapter;
 import org.cef.handler.CefLoadHandler;
 import org.cef.handler.CefLoadHandlerAdapter;
+import org.cef.handler.CefMessageRouterHandlerAdapter;
 import org.cef.misc.BoolRef;
 
 /**
@@ -57,6 +60,29 @@ public final class ElyxBrowserManager {
         "v8_context_snapshot.bin",
         "locales/en-US.pak"
     };
+    private static final String[] MODULE_PAGE_PATHS = {
+        "hud/armor-status.html", "hud/block-info.html", "hud/boss-bar.html",
+        "hud/chat-time.html", "hud/chat.html", "hud/clock.html", "hud/compass.html",
+        "hud/coordinates-hud.html", "hud/coordinates.html", "hud/cps.html",
+        "hud/direction-hud.html", "hud/direction.html", "hud/fps.html",
+        "hud/item-counter.html", "hud/item-durability.html", "hud/keystrokes-hud.html",
+        "hud/keystrokes.html", "hud/memory.html", "hud/ping.html",
+        "hud/player-effects.html", "hud/playtime.html", "hud/potion-effects.html",
+        "hud/potion-hud.html", "hud/scoreboard.html", "hud/server-info.html",
+        "hud/stopwatch.html", "hud/tab-editor.html", "hud/tab-list.html",
+        "pvp/combo-counter.html", "pvp/cps-display.html", "pvp/hit-counter.html",
+        "pvp/pvp-info.html", "pvp/reach-display.html", "pvp/session-stats.html",
+        "pvp/target-hud.html",
+        "utility/auto-gg.html", "utility/fps-limiter.html", "utility/low-graphics.html",
+        "utility/screenshot-preview.html", "utility/screenshot.html",
+        "utility/toggle-sneak.html", "utility/toggle-sprint.html", "utility/waypoints.html",
+        "visual/animations.html", "visual/block-overlay.html", "visual/crosshair.html",
+        "visual/damage-tint.html", "visual/enchantment-glint.html", "visual/fov-changer.html",
+        "visual/fullbright.html", "visual/hit-color.html", "visual/hitboxes.html",
+        "visual/item-physics.html", "visual/menu-blur.html", "visual/particles.html",
+        "visual/saturation.html", "visual/time-changer.html", "visual/weather.html",
+        "visual/zoom.html"
+    };
 
     private static final ElyxBrowserManager INSTANCE = new ElyxBrowserManager();
 
@@ -66,6 +92,10 @@ public final class ElyxBrowserManager {
         void onConsoleMessage(String message, String source, int line, boolean error);
         void onJsDialog(JsDialog dialog);
         void onBrowserClosed();
+    }
+
+    public interface JsBridgeHandler {
+        boolean onQuery(CefBrowser browser, String request, CefQueryCallback callback);
     }
 
     public static final class JsDialog {
@@ -116,12 +146,15 @@ public final class ElyxBrowserManager {
     private final Object lock = new Object();
     private CefApp app;
     private CefClient client;
+    private CefMessageRouter messageRouter;
     private ElyxOsrBrowser browser;
     private File browserDir;
+    private File moduleDir;
     private boolean started;
     private String startupError;
 
     private volatile Listener listener;
+    private volatile JsBridgeHandler jsBridgeHandler;
     private volatile JsDialog pendingDialog;
     private volatile boolean loading;
     private volatile boolean lastReportedLoading;
@@ -139,6 +172,40 @@ public final class ElyxBrowserManager {
         synchronized (lock) {
             return browser;
         }
+    }
+
+    public CefClient getClient() {
+        synchronized (lock) {
+            return client;
+        }
+    }
+
+    public File getModulePage(String moduleId) {
+        if (moduleDir == null || moduleId == null) {
+            return null;
+        }
+        for (String relativePath : MODULE_PAGE_PATHS) {
+            String filename = relativePath.substring(relativePath.lastIndexOf('/') + 1);
+            String id = filename.substring(0, filename.length() - ".html".length());
+            if (id.equals(moduleId)) {
+                return new File(moduleDir, relativePath);
+            }
+        }
+        return null;
+    }
+
+    public String[] getModuleIds() {
+        String[] ids = new String[MODULE_PAGE_PATHS.length];
+        for (int i = 0; i < MODULE_PAGE_PATHS.length; i++) {
+            String filename = MODULE_PAGE_PATHS[i];
+            filename = filename.substring(filename.lastIndexOf('/') + 1);
+            ids[i] = filename.substring(0, filename.length() - ".html".length());
+        }
+        return ids;
+    }
+
+    public void setJsBridgeHandler(JsBridgeHandler handler) {
+        jsBridgeHandler = handler;
     }
 
     public boolean isLoading() {
@@ -209,6 +276,7 @@ public final class ElyxBrowserManager {
                 validateWindowsBundle(bundle);
                 prepareWindowsNativeEnvironment(bundle);
                 File interfaceFile = extractInterface(browserDir);
+                moduleDir = extractModulePages(browserDir);
                 String url = interfaceFile.toURI().toString() + "?ingame=1";
 
                 LOG.info(TAG + "Starting JCEF (bundle=" + bundle + ", page=" + url + ")");
@@ -260,6 +328,16 @@ public final class ElyxBrowserManager {
     }
 
     private void installHandlers(CefClient cefClient) {
+        messageRouter = CefMessageRouter.create(new CefMessageRouterHandlerAdapter() {
+            @Override
+            public boolean onQuery(CefBrowser cefBrowser, CefFrame frame, long queryId,
+                    String request, boolean persistent, CefQueryCallback callback) {
+                JsBridgeHandler handler = jsBridgeHandler;
+                return handler != null && handler.onQuery(cefBrowser, request, callback);
+            }
+        });
+        cefClient.addMessageRouter(messageRouter);
+
         cefClient.addLoadHandler(new CefLoadHandlerAdapter() {
             @Override
             public void onLoadingStateChange(CefBrowser cefBrowser, boolean isLoading,
@@ -336,11 +414,13 @@ public final class ElyxBrowserManager {
 
             @Override
             public void onBeforeClose(CefBrowser cefBrowser) {
-                closed = true;
-                LOG.info(TAG + "CEF browser closing");
-                Listener l = listener;
-                if (l != null) {
-                    l.onBrowserClosed();
+                if (cefBrowser == browser) {
+                    closed = true;
+                    LOG.info(TAG + "CEF interface browser closing");
+                    Listener l = listener;
+                    if (l != null) {
+                        l.onBrowserClosed();
+                    }
                 }
             }
         });
@@ -517,6 +597,32 @@ public final class ElyxBrowserManager {
         File target = new File(htmlDir, "index.html");
         Files.write(target.toPath(), data);
         return target;
+    }
+
+    private static File extractModulePages(File browserDir) throws IOException {
+        File targetRoot = new File(browserDir, "modules");
+        for (String relativePath : MODULE_PAGE_PATHS) {
+            String resource = "/assets/elyx/modules/" + relativePath;
+            InputStream in = ElyxBrowserManager.class.getResourceAsStream(resource);
+            if (in == null) {
+                throw new IOException("Packaged ELYX module not found: " + resource);
+            }
+            File target = new File(targetRoot, relativePath);
+            File parent = target.getParentFile();
+            if (!parent.isDirectory() && !parent.mkdirs()) {
+                try {
+                    in.close();
+                } catch (IOException ignored) {
+                }
+                throw new IOException("Could not create module directory: " + parent);
+            }
+            try {
+                Files.copy(in, target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                in.close();
+            }
+        }
+        return targetRoot;
     }
 
     public static String describe(Throwable error) {

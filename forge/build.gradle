@@ -68,6 +68,14 @@ processResources {
         include 'index.html'
         into 'assets/elyx/html'
     }
+
+    from('../interface/modules') {
+        include 'hud/**/*.html'
+        include 'pvp/**/*.html'
+        include 'visual/**/*.html'
+        include 'utility/**/*.html'
+        into 'assets/elyx/modules'
+    }
 }
 
 // Stage JCEF Java classes without their META-INF metadata so they can be
