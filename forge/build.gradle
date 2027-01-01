@@ -67,6 +67,7 @@ processResources {
     from('../interface') {
         include 'index.html'
         include 'clickgui.html'
+        include 'elyx-logo.webp'
         into 'assets/elyx/html'
     }
 
