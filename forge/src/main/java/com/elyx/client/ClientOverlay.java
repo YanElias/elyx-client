@@ -53,25 +53,30 @@ public class ClientOverlay {
         Minecraft minecraft = Minecraft.getMinecraft();
         GuiScreen currentScreen = minecraft.currentScreen;
 
-        // Give the in-world ClickGUI shortcut priority over Main Menu
-        // replacement logic. This prevents a screen transition from consuming
-        // the tick before Right Shift is handled.
+        // Right Shift always opens the in-game ClickGUI when a world is active.
+        // It can replace another Minecraft screen, but never recreates an already
+        // open in-game ClickGUI.
         while (OPEN_GUI.isPressed()) {
-            if (minecraft.theWorld != null && currentScreen == null) {
-                System.out.println("[ELYX] Right Shift -> clickgui.html (in-game)");
+            if (minecraft.theWorld != null
+                    && !(currentScreen instanceof ElyxBrowserScreen
+                        && !((ElyxBrowserScreen) currentScreen).isMainMenu())) {
+                String previous = currentScreen == null
+                    ? "none" : currentScreen.getClass().getName();
+                System.out.println("[ELYX] RSHIFT in world; replacing screen="
+                    + previous + " with clickgui.html");
                 minecraft.displayGuiScreen(new ElyxBrowserScreen(false));
                 lastScreen = minecraft.currentScreen;
                 return;
             }
         }
 
-        if (currentScreen instanceof GuiMainMenu) {
+        // The ELYX Main Menu is only a title-screen replacement.
+        // Never show it while a world/player session is active.
+        if (minecraft.theWorld == null && currentScreen instanceof GuiMainMenu) {
             if (currentScreen == suppressedMainMenu) {
                 lastScreen = currentScreen;
                 return;
             }
-            // Closing the custom Main Menu intentionally returns to the vanilla
-            // Main Menu for this transition; do not immediately replace it again.
             if (lastScreen instanceof ElyxBrowserScreen
                     && ((ElyxBrowserScreen) lastScreen).isMainMenu()) {
                 suppressedMainMenu = (GuiMainMenu) currentScreen;
