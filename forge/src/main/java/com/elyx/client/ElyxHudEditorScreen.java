@@ -20,6 +20,7 @@ public final class ElyxHudEditorScreen extends GuiScreen {
     private boolean previousOverlayVisibility;
     private final boolean returnToInterface;
     private boolean dragging;
+    private boolean locked;
     private String selectedModule;
     private int scrollOffset;
     private double dragOffsetX;
@@ -49,10 +50,13 @@ public final class ElyxHudEditorScreen extends GuiScreen {
 
         drawRect(12, 44, 35, 60, 0xFF34373B);
         drawRect(41, 44, 64, 60, 0xFF34373B);
-        drawRect(70, 44, SIDEBAR_WIDTH - 8, 60, 0xFF34373B);
+        drawRect(70, 44, 92, 60, 0xFF34373B);
+        drawRect(SIDEBAR_WIDTH - 68, 44, SIDEBAR_WIDTH - 8, 60, 0xFF34373B);
         drawString(fontRendererObj, "-", 21, 48, 0xFFFFFFFF);
         drawString(fontRendererObj, "+", 49, 48, 0xFFFFFFFF);
-        drawString(fontRendererObj, "RESET POS", 77, 48, 0xFFFFFFFF);
+        drawString(fontRendererObj, "R", 76, 48, 0xFFFFFFFF);
+        drawString(fontRendererObj, locked ? "UNLOCK" : "LOCK",
+            SIDEBAR_WIDTH - 72, 48, locked ? 0xFFFF8585 : 0xFFFFFFFF);
         if (selectedModule != null) {
             drawString(fontRendererObj, "Selected: " + selectedModule, 12, 68, 0xFFE8C94B);
         }
@@ -99,10 +103,15 @@ public final class ElyxHudEditorScreen extends GuiScreen {
         }
         if (mouseX < SIDEBAR_WIDTH) {
             if (mouseY >= 44 && mouseY < 61) {
-                if (mouseX >= 70) {
+                if (mouseX >= SIDEBAR_WIDTH - 68) {
+                    locked = !locked;
+                } else if (mouseX >= 70 && mouseX < 93) {
                     modules.resetModulePositions();
                 } else if (selectedModule != null
                         && (mouseX < 38 || mouseX >= 41 && mouseX < 65)) {
+                    if (locked) {
+                        return;
+                    }
                     double scale = modules.getModuleScale(selectedModule);
                     modules.updateModuleScale(selectedModule,
                         scale + (mouseX < 38 ? -0.1D : 0.1D));
@@ -122,6 +131,10 @@ public final class ElyxHudEditorScreen extends GuiScreen {
         }
         String hit = modules.findModuleAt(mouseX, mouseY);
         if (hit != null) {
+            if (locked) {
+                selectedModule = hit;
+                return;
+            }
             selectedModule = hit;
             dragOffsetX = mouseX - modules.getModuleX(hit);
             dragOffsetY = mouseY - modules.getModuleY(hit);

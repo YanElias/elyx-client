@@ -26,10 +26,12 @@ public class ELYXClient {
         ElyxModuleManager modules = ElyxModuleManager.get();
         try {
             modules.initialize(Minecraft.getMinecraft());
+            ElyxCosmeticManager.get().initialize(Minecraft.getMinecraft());
         } catch (IOException error) {
             throw new IllegalStateException("Could not initialize ELYX module settings", error);
         }
         MinecraftForge.EVENT_BUS.register(new ClientOverlay());
         MinecraftForge.EVENT_BUS.register(modules);
+        MinecraftForge.EVENT_BUS.register(ElyxCosmeticManager.get());
     }
 }

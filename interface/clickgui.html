@@ -177,6 +177,7 @@ body.ingame .close{display:block}
 .module:before{background:#e8c94b}
 .module.enabled .module-state{color:#e8c94b}
 body.ingame{background:transparent}
+ .cosmetics-page{padding:0!important}.cosmetics-layout{width:100%;display:flex;min-height:0}.cosmetics-preview{width:42%;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid rgba(255,255,255,.10);background:radial-gradient(circle at 50% 40%,#3d4644,#1b1d20 68%)}.cosmetics-avatar{width:105px;height:230px;position:relative;filter:drop-shadow(0 12px 18px #0008)}.cosmetics-head{position:absolute;left:37px;top:0;width:31px;height:31px;background:#b98764;border:1px solid #4b3428}.cosmetics-body{position:absolute;left:31px;top:31px;width:43px;height:82px;background:#2c6a54;border:1px solid #1d4939}.cosmetics-arm-l,.cosmetics-arm-r{position:absolute;top:34px;width:18px;height:78px;background:#b98764}.cosmetics-arm-l{left:13px}.cosmetics-arm-r{right:13px}.cosmetics-leg-l,.cosmetics-leg-r{position:absolute;top:113px;width:21px;height:82px;background:#30363b}.cosmetics-leg-l{left:31px}.cosmetics-leg-r{right:31px}.cosmetics-cape{display:none;position:absolute;left:29px;top:31px;width:47px;height:112px;clip-path:polygon(0 0,100% 0,88% 100%,12% 100%);background:linear-gradient(135deg,#e8c94b 0 18%,#202326 18% 82%,#e8c94b 82%)}.cosmetics-cape.equipped{display:block}.cosmetics-list{flex:1;min-width:0;overflow:auto;padding:24px}.cosmetics-heading{color:#e8c94b;font-size:12px;letter-spacing:2px;margin-bottom:5px}.cosmetics-subtitle{color:#92969b;font-size:10px;margin-bottom:18px}.cosmetic-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;margin-bottom:8px;background:#222428;border:1px solid rgba(255,255,255,.09);border-radius:8px}.cosmetic-card.equipped{border-color:rgba(232,201,75,.55);background:linear-gradient(145deg,#302f27,#242528)}.cosmetic-name{font-size:11px;font-weight:bold}.cosmetic-state{font-size:8px;color:#777;margin-top:5px}.cosmetic-card.equipped .cosmetic-state{color:#e8c94b}.cosmetic-actions{display:flex;gap:6px}.cosmetic-actions button{padding:7px 10px;border:1px solid rgba(255,255,255,.12);border-radius:5px;background:#303237;color:#ddd;font-size:8px}.cosmetic-actions button:first-child{background:#e8c94b;border-color:#e8c94b;color:#171717;font-weight:bold}
 
 /* Keep compact sidebar mode active inside the Minecraft/JCEF runtime. */
 body.ingame #client.sidebar-mode{
@@ -206,6 +207,7 @@ body.ingame #client.sidebar-mode .window{
       <button class="tab active" data-page="mods" onclick="setPage('mods')">MODS</button>
       <button class="tab" data-page="settings" onclick="setPage('settings')">CONFIGURAÇÕES</button>
       <button class="tab" data-page="profiles" onclick="setPage('profiles')">PERFIS</button>
+      <button class="tab" data-page="cosmetics" onclick="setPage('cosmetics')">COSMÉTICOS</button>
     </div>
     <div class="runtime-status"><span class="runtime-dot"></span> IN-GAME · ESC TO CLOSE</div>
     <button class="close" onclick="closeGameScreen()">×</button>
@@ -255,6 +257,27 @@ body.ingame #client.sidebar-mode .window{
       </div>
       <div class="profiles-grid" id="profileList"></div>
     </main>
+  </div>
+
+  <div class="page cosmetics-page" id="cosmeticsPage">
+    <div class="cosmetics-layout">
+      <div class="cosmetics-preview">
+        <div class="cosmetics-avatar">
+          <div class="cosmetics-head"></div>
+          <div class="cosmetics-body"></div>
+          <div class="cosmetics-arm-l"></div>
+          <div class="cosmetics-arm-r"></div>
+          <div class="cosmetics-leg-l"></div>
+          <div class="cosmetics-leg-r"></div>
+          <div class="cosmetics-cape" id="cosmeticCapePreview"></div>
+        </div>
+      </div>
+      <main class="cosmetics-list">
+        <div class="cosmetics-heading">COSMÉTICOS</div>
+        <div class="cosmetics-subtitle">Cosméticos locais renderizados diretamente pelo ELYX.</div>
+        <div id="cosmeticsList"></div>
+      </main>
+    </div>
   </div>
 </div>
 </section>
@@ -366,7 +389,7 @@ function moduleKey(m){return m.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').rep
 function syncModule(m){
  if(!document.body.classList.contains('ingame')||typeof window.cefQuery!=='function')return;
  var id=moduleKey(m);
- window.cefQuery({request:JSON.stringify({action:'module',id:id,enabled:!!m.on,config:m.config||{}}),persistent:false,
+ window.cefQuery({request:JSON.stringify({action:'module',id:id,enabled:!!m.on,config:m.config||{},x:typeof m.x==='number'?m.x:-1,y:typeof m.y==='number'?m.y:-1,scale:typeof m.scale==='number'?m.scale:1}),persistent:false,
   onSuccess:function(){},onFailure:function(code,message){toast('Module sync failed: '+message)}
  });
 }
@@ -379,6 +402,7 @@ function syncAllModulesFromJava(){
    try{states=JSON.parse(response)}catch(error){toast('Could not read saved module settings');return}
    modules.forEach(function(m){var state=states[moduleKey(m)];if(state){
     m.on=!!state.enabled;m.config=Object.assign({},m.config||{},state.config||{});
+    m.x=state.x;m.y=state.y;m.scale=state.scale;
    }});
    persist();render();syncAllModules();
   },
@@ -395,7 +419,7 @@ function minimizeClient(){document.getElementById('home').style.display='none';c
 function restoreClient(){document.getElementById('home').style.display='block';document.getElementById('minimized').classList.remove('visible')}
 function openClient(page){if(!page)page='mods';document.getElementById('client').classList.add('open');setPage(page);render()}
 function closeClient(){document.getElementById('client').classList.remove('open')}
-function setPage(page){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.getElementById('modsPage').style.display=page==='mods'?'flex':'none';document.getElementById('settingsPage').classList.toggle('show',page==='settings');document.getElementById('profilesPage').classList.toggle('show',page==='profiles');if(page==='settings')renderSettingsCategory(currentSettingsCategory);if(page==='profiles')renderProfiles()}
+function setPage(page){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.getElementById('modsPage').style.display=page==='mods'?'flex':'none';document.getElementById('settingsPage').classList.toggle('show',page==='settings');document.getElementById('profilesPage').classList.toggle('show',page==='profiles');document.getElementById('cosmeticsPage').classList.toggle('show',page==='cosmetics');if(page==='settings')renderSettingsCategory(currentSettingsCategory);if(page==='profiles')renderProfiles();if(page==='cosmetics')renderCosmetics()}
 function setCategory(value,button){playInterfaceSound();category=value;filter='All';document.querySelectorAll('.category').forEach(b=>b.classList.remove('active'));button.classList.add('active');document.querySelectorAll('.filter').forEach(b=>b.classList.remove('active'));document.querySelector('.filter').classList.add('active');render()}
 function setFilter(value,button){playInterfaceSound();filter=value;category='All';document.querySelectorAll('.filter').forEach(b=>b.classList.remove('active'));button.classList.add('active');document.querySelectorAll('.category').forEach(b=>b.classList.remove('active'));document.querySelector('.category').classList.add('active');render()}
 
@@ -545,15 +569,19 @@ function setSettingsCategory(category,button){
 }
 var activeProfile=localStorage.getItem('elyx_active_profile')||'';
 function saveProfiles(){localStorage.setItem('elyx_profiles',JSON.stringify(profiles));localStorage.setItem('elyx_active_profile',activeProfile)}
-function captureProfile(){return modules.map(function(m){return {on:!!m.on,config:Object.assign({},m.config||{})}})}
+function saveProfileToJava(name,data){if(!document.body.classList.contains('ingame')||typeof window.cefQuery!=='function')return;window.cefQuery({request:JSON.stringify({action:'profileCreate',name:name,data:data}),persistent:false,onSuccess:function(){},onFailure:function(code,message){toast('Persistent profile save failed: '+message)}})}
+function captureProfile(){var ui={};Object.keys(localStorage).forEach(function(key){if(key.indexOf('elyx_')===0)ui[key]=localStorage.getItem(key)});return {modules:modules.map(function(m){return {on:!!m.on,config:Object.assign({},m.config||{}),x:typeof m.x==='number'?m.x:-1,y:typeof m.y==='number'?m.y:-1,scale:typeof m.scale==='number'?m.scale:1}}),ui:ui,cosmetics:{elyxCape:document.getElementById('cosmeticCapePreview').classList.contains('equipped')}}}
 function openProfileModal(){var modal=document.getElementById('profileCreateModal');modal.classList.add('show');var input=document.getElementById('newProfileName');input.value='';input.focus()}
 function closeProfileModal(){document.getElementById('profileCreateModal').classList.remove('show')}
-function createProfile(){var input=document.getElementById('newProfileName'),name=input.value.trim();if(!name){toast('Digite um nome para o perfil.');input.focus();return}if(Object.prototype.hasOwnProperty.call(profiles,name)){toast('Esse perfil já existe.');return}profiles[name]=captureProfile();activeProfile=name;saveProfiles();closeProfileModal();renderProfiles();toast('Perfil criado e selecionado')}
-function loadProfile(name){var data=profiles[name];if(!Array.isArray(data)){toast('Não foi possível carregar esse perfil.');return}modules.forEach(function(m,i){var state=data[i];if(state){m.on=!!state.on;m.config=Object.assign({},state.config||{})}});activeProfile=name;persist();saveProfiles();syncAllModules();render();renderProfiles();toast('Perfil carregado: '+name)}
+function createProfile(){var input=document.getElementById('newProfileName'),name=input.value.trim();if(!name){toast('Digite um nome para o perfil.');input.focus();return}if(Object.prototype.hasOwnProperty.call(profiles,name)){toast('Esse perfil já existe.');return}profiles[name]=captureProfile();activeProfile=name;saveProfiles();saveProfileToJava(name,profiles[name]);closeProfileModal();renderProfiles();toast('Perfil criado e selecionado')}
+function loadProfile(name){var data=profiles[name];var states=Array.isArray(data)?data:(data&&data.modules);if(!Array.isArray(states)){toast('Não foi possível carregar esse perfil.');return}modules.forEach(function(m,i){var state=states[i];if(state){m.on=!!state.on;m.config=Object.assign({},m.config||{},state.config||{});m.x=typeof state.x==='number'?state.x:-1;m.y=typeof state.y==='number'?state.y:-1;m.scale=typeof state.scale==='number'?state.scale:1}});if(data&&data.ui){Object.keys(data.ui).forEach(function(key){localStorage.setItem(key,data.ui[key])});applyGeneralSettings()}if(data&&data.cosmetics){setCosmeticState(data.cosmetics.elyxCape===true)}activeProfile=name;persist();saveProfiles();syncAllModules();render();renderProfiles();toast('Perfil carregado: '+name)}
 function duplicateProfile(name){var base=name+' (Cópia)',copy=base,n=2;while(Object.prototype.hasOwnProperty.call(profiles,copy)){copy=base+' '+n++}profiles[copy]=JSON.parse(JSON.stringify(profiles[name]));saveProfiles();renderProfiles();toast('Perfil duplicado')}
 function deleteProfile(name){if(!confirm('Excluir o perfil '+name+'?'))return;delete profiles[name];if(activeProfile===name)activeProfile='';saveProfiles();renderProfiles();toast('Perfil excluído')}
 function escapeProfileText(value){return String(value).replace(/[&<>"']/g,function(c){var map={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'};return map[c]||'&#39;'})}
 function renderProfiles(){var area=document.getElementById('profileList');if(!area)return;var names=Object.keys(profiles);if(!names.length){area.innerHTML='<div class="profiles-empty"><div class="profiles-empty-icon">▤</div><strong>Nenhum perfil criado</strong><span>Crie um perfil para guardar suas configurações e alternar entre elas.</span></div>';return}area.innerHTML='';names.forEach(function(name){var data=profiles[name],valid=Array.isArray(data)?data:[],enabled=valid.filter(function(item){return item&&item.on}).length;var card=document.createElement('article');card.className='profile-card'+(activeProfile===name?' selected':'');card.innerHTML='<div class="profile-top"><div class="profile-name">'+escapeProfileText(name)+'</div>'+(activeProfile===name?'<span class="profile-status">SELECIONADO</span>':'')+'</div><div class="profile-info">'+enabled+' módulos ativos · '+valid.length+' módulos salvos</div><div class="profile-actions"><button class="profile-action load" data-action="load">CARREGAR</button><button class="profile-action" data-action="duplicate">DUPLICAR</button><button class="profile-action delete" data-action="delete">EXCLUIR</button></div>';card.querySelector('[data-action="load"]').onclick=function(){loadProfile(name)};card.querySelector('[data-action="duplicate"]').onclick=function(){duplicateProfile(name)};card.querySelector('[data-action="delete"]').onclick=function(){deleteProfile(name)};area.appendChild(card)})}
+var elyxCosmeticEquipped=false;
+function setCosmeticState(equipped){elyxCosmeticEquipped=!!equipped;document.getElementById('cosmeticCapePreview').classList.toggle('equipped',elyxCosmeticEquipped);if(document.body.classList.contains('ingame')&&typeof window.cefQuery==='function'){window.cefQuery({request:JSON.stringify({action:'cosmetic',id:'elyx-cape',equipped:elyxCosmeticEquipped}),persistent:false,onSuccess:function(){},onFailure:function(code,message){toast('Cosmetic sync failed: '+message)}})}renderCosmetics()}
+function renderCosmetics(){var preview=document.getElementById('cosmeticCapePreview');if(preview)preview.classList.toggle('equipped',elyxCosmeticEquipped);var area=document.getElementById('cosmeticsList');if(!area)return;area.innerHTML='';var card=document.createElement('article');card.className='cosmetic-card'+(elyxCosmeticEquipped?' equipped':'');card.innerHTML='<div><div class="cosmetic-name">Capa ELYX</div><div class="cosmetic-state">'+(elyxCosmeticEquipped?'EQUIPADA':'NÃO EQUIPADA')+'</div></div><div class="cosmetic-actions"><button data-action="equip">EQUIPAR</button><button data-action="remove">REMOVER</button></div>';card.querySelector('[data-action="equip"]').onclick=function(){setCosmeticState(true);toast('Capa ELYX equipada')};card.querySelector('[data-action="remove"]').onclick=function(){setCosmeticState(false);toast('Capa ELYX removida')};area.appendChild(card);if(document.body.classList.contains('ingame')&&typeof window.cefQuery==='function'){window.cefQuery({request:JSON.stringify({action:'getCosmetics'}),persistent:false,onSuccess:function(response){try{var state=JSON.parse(response);elyxCosmeticEquipped=!!state.elyxCape;renderCosmetics()}catch(error){}},onFailure:function(){}})}}
 function about(){document.getElementById('modalTitle').innerHTML='ELYX <span>CLIENT</span>';document.getElementById('modalDescription').textContent='ELYX Client 0.4.0 · Minecraft 1.8.9 · In-game HTML interface.';document.getElementById('configControls').innerHTML='';document.getElementById('modal').classList.add('show');syncModalTitle()}
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.getElementById('modal').classList.contains('show'))closeModal();else closeGameScreen()}});

@@ -66,7 +66,7 @@ import org.lwjgl.opengl.GL11;
 public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandler {
     private static final int MODULE_VIEW_WIDTH = 384;
     private static final int MODULE_VIEW_HEIGHT = 256;
-    private static final long DATA_UPDATE_INTERVAL_MS = 50L;
+    private static final long DATA_UPDATE_INTERVAL_MS = 100L;
     private static final long CPS_WINDOW_MS = 1000L;
     private static final ElyxModuleManager INSTANCE = new ElyxModuleManager();
     private static final Logger LOG = LogManager.getLogger();
@@ -106,6 +106,9 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
 
     private Minecraft minecraft;
     private File settingsFile;
+    private File profilesFile;
+    private final Map<String, JsonObject> profiles =
+        new LinkedHashMap<String, JsonObject>();
     private long startedAt;
     private long lastDataUpdate;
     private int scaleFactor = 1;
@@ -120,6 +123,7 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
     private Float originalFov;
     private Integer originalFpsLimit;
     private Integer originalParticleSetting;
+    private Integer originalRenderDistance;
 
     private ElyxModuleManager() {
     }
@@ -151,6 +155,7 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             throw new IOException("Could not create ELYX configuration directory: " + configDir);
         }
         settingsFile = new File(configDir, "modules.json");
+        profilesFile = new File(configDir, "profiles.json");
         if (settingsFile.isFile()) {
             String json = new String(Files.readAllBytes(settingsFile.toPath()), StandardCharsets.UTF_8);
             try {
@@ -166,6 +171,18 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         for (String id : browserManager.getModuleIds()) {
             if (!states.containsKey(id) || states.get(id) == null) {
                 states.put(id, new ModuleState());
+            }
+        }
+        if (profilesFile.isFile()) {
+            try {
+                Map<String, JsonObject> savedProfiles = GSON.fromJson(
+                    new String(Files.readAllBytes(profilesFile.toPath()), StandardCharsets.UTF_8),
+                    new TypeToken<Map<String, JsonObject>>() { }.getType());
+                if (savedProfiles != null) {
+                    profiles.putAll(savedProfiles);
+                }
+            } catch (JsonSyntaxException error) {
+                throw new IOException("Invalid ELYX profile configuration: " + profilesFile, error);
             }
         }
         browserManager.setJsBridgeHandler(this);
@@ -263,6 +280,111 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             return true;
         }
         String action = message.get("action").getAsString();
+        if ("getCosmetics".equals(action)) {
+            minecraft.addScheduledTask(new Runnable() {
+                @Override
+                public void run() {
+                    JsonObject snapshot = new JsonObject();
+                    snapshot.addProperty("elyxCape",
+                        ElyxCosmeticManager.get().isCapeEquipped());
+                    callback.success(snapshot.toString());
+                }
+            });
+            return true;
+        }
+        if ("cosmetic".equals(action)) {
+            if (!message.has("id") || !message.get("id").isJsonPrimitive()
+                    || !message.get("id").getAsJsonPrimitive().isString()
+                    || !message.has("equipped") || !message.get("equipped").isJsonPrimitive()
+                    || !message.get("equipped").getAsJsonPrimitive().isBoolean()) {
+                callback.failure(400, "Cosmetic request is incomplete or invalid");
+                return true;
+            }
+            final String cosmeticId = message.get("id").getAsString();
+            final boolean equipped = message.get("equipped").getAsBoolean();
+            minecraft.addScheduledTask(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if ("elyx-cape".equals(cosmeticId)) {
+                            ElyxCosmeticManager.get().setCapeEquipped(equipped);
+                            callback.success("ok");
+                        } else {
+                            callback.failure(404, "Unknown ELYX cosmetic: " + cosmeticId);
+                        }
+                    } catch (Exception error) {
+                        callback.failure(500, error.getMessage());
+                    }
+                }
+            });
+            return true;
+        }
+        if ("getProfiles".equals(action)) {
+            minecraft.addScheduledTask(new Runnable() {
+                @Override
+                public void run() {
+                    callback.success(GSON.toJson(profiles));
+                }
+            });
+            return true;
+        }
+        if ("profileCreate".equals(action) || "profileUpdate".equals(action)
+                || "profileDuplicate".equals(action) || "profileDelete".equals(action)
+                || "profileLoad".equals(action)) {
+            if (!message.has("name") || !message.get("name").isJsonPrimitive()
+                    || !message.get("name").getAsJsonPrimitive().isString()) {
+                callback.failure(400, "Profile name is missing");
+                return true;
+            }
+            final String profileName = message.get("name").getAsString();
+            final JsonObject profileData =
+                message.has("data") && message.get("data").isJsonObject()
+                    ? message.get("data").getAsJsonObject() : null;
+            final String profileAction = action;
+            minecraft.addScheduledTask(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if ("profileCreate".equals(profileAction)
+                                || "profileUpdate".equals(profileAction)) {
+                            if (profileData == null) {
+                                callback.failure(400, "Profile data is missing");
+                                return;
+                            }
+                            profiles.put(profileName, profileData);
+                            saveProfiles();
+                            callback.success(profileData.toString());
+                        } else if ("profileDuplicate".equals(profileAction)) {
+                            JsonObject source = profiles.get(profileName);
+                            if (source == null) {
+                                callback.failure(404, "Unknown profile");
+                                return;
+                            }
+                            String copyName = message.has("copyName")
+                                && message.get("copyName").isJsonPrimitive()
+                                ? message.get("copyName").getAsString() : profileName + " (Copy)";
+                            profiles.put(copyName, GSON.fromJson(source, JsonObject.class));
+                            saveProfiles();
+                            callback.success(GSON.toJson(profiles));
+                        } else if ("profileDelete".equals(profileAction)) {
+                            profiles.remove(profileName);
+                            saveProfiles();
+                            callback.success(GSON.toJson(profiles));
+                        } else {
+                            JsonObject source = profiles.get(profileName);
+                            if (source == null) {
+                                callback.failure(404, "Unknown profile");
+                                return;
+                            }
+                            callback.success(source.toString());
+                        }
+                    } catch (IOException error) {
+                        callback.failure(500, error.getMessage());
+                    }
+                }
+            });
+            return true;
+        }
         if ("getModules".equals(action)) {
             if (!browser.equals(browserManager.getBrowser())) {
                 callback.failure(403, "Only the ELYX interface can read module state");
@@ -309,6 +431,18 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             public void run() {
                 try {
                     setModule(id, enabled, config);
+                    ModuleState state = states.get(id);
+                    if (message.has("x") && message.get("x").isJsonPrimitive()) {
+                        state.x = message.get("x").getAsDouble();
+                    }
+                    if (message.has("y") && message.get("y").isJsonPrimitive()) {
+                        state.y = message.get("y").getAsDouble();
+                    }
+                    if (message.has("scale") && message.get("scale").isJsonPrimitive()) {
+                        state.scale = message.get("scale").getAsDouble();
+                    }
+                    clampPosition(state);
+                    saveSettings();
                     callback.success("ok");
                 } catch (Exception error) {
                     callback.failure(500, error.getMessage() == null
@@ -688,14 +822,17 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             } else if ("screenshot".equals(id)) {
                 data.put("value", "Press F9 to capture");
             }
-        } else if ("fps-limiter".equals(id) || "particles".equals(id)) {
+        } else if ("fps-limiter".equals(id) || "particles".equals(id)
+                || "low-graphics".equals(id)) {
             data.put("active", Boolean.TRUE);
             if ("fps-limiter".equals(id)) {
                 data.put("value", mc.gameSettings.limitFramerate + " FPS");
-            } else {
+            } else if ("particles".equals(id)) {
                 String[] particleLevels = {"All", "Decreased", "Minimal"};
                 int setting = Math.max(0, Math.min(2, mc.gameSettings.particleSetting));
                 data.put("value", particleLevels[setting] + " particles");
+            } else {
+                data.put("value", mc.gameSettings.renderDistanceChunks + " chunks");
             }
         } else if ("target-hud".equals(id) || "reach-display".equals(id)
                 || "block-info".equals(id)) {
@@ -726,7 +863,8 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             || "crosshair".equals(id) || "waypoints".equals(id)
             || "screenshot".equals(id) || "zoom".equals(id)
             || "fullbright".equals(id) || "fov-changer".equals(id)
-            || "fps-limiter".equals(id) || "particles".equals(id);
+            || "fps-limiter".equals(id) || "particles".equals(id)
+            || "low-graphics".equals(id);
     }
 
     private static String direction(float yaw) {
@@ -1042,6 +1180,21 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             mc.gameSettings.particleSetting = originalParticleSetting.intValue();
             originalParticleSetting = null;
         }
+
+        ModuleState lowGraphics = states.get("low-graphics");
+        if (lowGraphics != null && lowGraphics.enabled) {
+            if (originalRenderDistance == null) {
+                originalRenderDistance =
+                    Integer.valueOf(mc.gameSettings.renderDistanceChunks);
+            }
+            int chunks = (int) configNumber(lowGraphics, "setting0", 6.0D);
+            mc.gameSettings.renderDistanceChunks =
+                Math.max(2, Math.min(16, chunks));
+        } else if (originalRenderDistance != null) {
+            mc.gameSettings.renderDistanceChunks =
+                originalRenderDistance.intValue();
+            originalRenderDistance = null;
+        }
     }
 
     private static double configNumber(ModuleState state, String key, double fallback) {
@@ -1089,6 +1242,11 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         if (originalParticleSetting != null) {
             minecraft.gameSettings.particleSetting = originalParticleSetting.intValue();
             originalParticleSetting = null;
+        }
+        if (originalRenderDistance != null) {
+            minecraft.gameSettings.renderDistanceChunks =
+                originalRenderDistance.intValue();
+            originalRenderDistance = null;
         }
         if (minecraft.thePlayer != null) {
             if (!isEnabled("toggle-sprint")) {
@@ -1174,6 +1332,14 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
 
     private void saveSettings() throws IOException {
         Files.write(settingsFile.toPath(), GSON.toJson(states).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void saveProfiles() throws IOException {
+        if (profilesFile == null) {
+            return;
+        }
+        Files.write(profilesFile.toPath(),
+            GSON.toJson(profiles).getBytes(StandardCharsets.UTF_8));
     }
 
     public void setModulePosition(String id, double x, double y) throws IOException {
