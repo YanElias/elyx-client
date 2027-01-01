@@ -14,7 +14,7 @@ buildscript {
 
 apply plugin: 'net.minecraftforge.gradle.forge'
 
-version = "0.3.0"
+version = "0.4.0"
 group = "com.elyx.client"
 archivesBaseName = "elyx-client"
 
@@ -67,8 +67,9 @@ processResources {
     from('../interface') {
         include 'index.html'
         include 'clickgui.html'
-        include 'elyx-logo.webp'
+        include 'elyx-logo.png'
         include 'hud-editor.html'
+        include 'icon.png'
         into 'assets/elyx/html'
     }
 

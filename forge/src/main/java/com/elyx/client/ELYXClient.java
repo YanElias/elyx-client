@@ -1,6 +1,12 @@
 package com.elyx.client;
 
 import java.io.IOException;
+import java.awt.image.BufferedImage;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import javax.imageio.ImageIO;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.Display;
 
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.MinecraftForge;
@@ -19,10 +25,11 @@ import net.minecraftforge.fml.common.event.FMLInitializationEvent;
 public class ELYXClient {
     public static final String MODID = "elyx";
     public static final String NAME = "ELYX Client";
-    public static final String VERSION = "0.3.0";
+    public static final String VERSION = "0.4.0";
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
+        setWindowIcon();
         ElyxModuleManager modules = ElyxModuleManager.get();
         try {
             modules.initialize(Minecraft.getMinecraft());
@@ -33,5 +40,29 @@ public class ELYXClient {
         MinecraftForge.EVENT_BUS.register(new ClientOverlay());
         MinecraftForge.EVENT_BUS.register(modules);
         MinecraftForge.EVENT_BUS.register(ElyxCosmeticManager.get());
+    }
+
+    private void setWindowIcon() {
+        try (InputStream stream = ELYXClient.class.getResourceAsStream("/assets/elyx/html/icon.png")) {
+            if (stream == null) return;
+            BufferedImage image = ImageIO.read(stream);
+            if (image == null) return;
+            int width = image.getWidth();
+            int height = image.getHeight();
+            ByteBuffer pixels = BufferUtils.createByteBuffer(width * height * 4);
+            for (int y = height - 1; y >= 0; y--) {
+                for (int x = 0; x < width; x++) {
+                    int argb = image.getRGB(x, y);
+                    pixels.put((byte) ((argb >> 16) & 0xFF));
+                    pixels.put((byte) ((argb >> 8) & 0xFF));
+                    pixels.put((byte) (argb & 0xFF));
+                    pixels.put((byte) ((argb >> 24) & 0xFF));
+                }
+            }
+            pixels.flip();
+            Display.setIcon(new ByteBuffer[] { pixels });
+        } catch (Exception error) {
+            System.err.println("[ELYX] Could not set window icon: " + error.getMessage());
+        }
     }
 }
