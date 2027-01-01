@@ -194,6 +194,7 @@ body.ingame #client.sidebar-mode .window{
   border-left:0;
   box-shadow:12px 0 42px rgba(0,0,0,0.533);
 }
+.profiles-page{padding:0!important}.profiles-content{width:100%;min-width:0;overflow:auto;padding:24px 27px}.profiles-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px}.profiles-heading .page-title{margin:0 0 6px}.profiles-subtitle{font-size:10px;color:#92969b}.profiles-create{flex-shrink:0;padding:10px 13px;background:#e8c94b;color:#171717;border:0;border-radius:5px;font-size:9px;font-weight:bold;letter-spacing:1px}.profiles-create:hover{filter:brightness(1.1);transform:translateY(-1px)}.profiles-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.profile-card{min-width:0;padding:15px;background:#222428;border:1px solid rgba(255,255,255,.09);border-radius:8px;transition:.16s}.profile-card.selected{border-color:rgba(232,201,75,.58);background:linear-gradient(145deg,#302f27,#242528 65%)}.profile-top{display:flex;align-items:center;justify-content:space-between;gap:9px}.profile-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:bold;color:#f1f1f1}.profile-status{flex-shrink:0;color:#e8c94b;font-size:8px;letter-spacing:1px}.profile-info{margin-top:8px;color:#92969b;font-size:9px}.profile-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:15px}.profile-action{padding:7px 10px;background:#303237;border:1px solid rgba(255,255,255,.10);border-radius:5px;color:#ddd;font-size:8px;letter-spacing:.5px}.profile-action:hover{border-color:#e8c94b;color:#e8c94b}.profile-action.load{background:#e8c94b;border-color:#e8c94b;color:#171717;font-weight:bold}.profile-action.delete:hover{border-color:#e47777;color:#ff8585}.profiles-empty{grid-column:1/-1;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:25px;border:1px dashed rgba(255,255,255,.18);border-radius:8px}.profiles-empty-icon{width:45px;height:45px;display:grid;place-items:center;margin-bottom:13px;border:1px solid rgba(232,201,75,.35);border-radius:11px;color:#e8c94b;font-size:21px}.profiles-empty strong{font-size:12px;margin-bottom:7px}.profiles-empty span{max-width:270px;color:#92969b;font-size:10px;line-height:1.5}.profile-modal-bg{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.68)}.profile-modal-bg.show{display:flex}.profile-modal{width:100%;max-width:350px;padding:20px;background:#222427;border:1px solid rgba(255,255,255,.16);border-radius:9px;box-shadow:0 15px 50px #0009}.profile-modal h2{font-size:14px;margin-bottom:8px}.profile-modal p{color:#92969b;font-size:10px;line-height:1.5;margin-bottom:15px}.profile-modal input{width:100%;padding:10px;color:#eee;background:#151719;border:1px solid rgba(255,255,255,.16);border-radius:5px;font-size:11px;outline:0}.profile-modal input:focus{border-color:#e8c94b}.profile-modal-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:15px}.profile-modal-actions button{padding:8px 12px;border-radius:5px;font-size:9px}.profile-modal-cancel{color:#ddd;background:#303237;border:1px solid rgba(255,255,255,.12)}.profile-modal-confirm{color:#171717;background:#e8c94b;border:1px solid #e8c94b;font-weight:bold}@media(max-width:600px){.profiles-content{padding:18px 13px}.profiles-grid{grid-template-columns:1fr}.profiles-heading{align-items:flex-start}.profiles-create{padding:9px 10px;font-size:8px}}
 </style>
 </head>
 <body class="ingame">
@@ -204,7 +205,7 @@ body.ingame #client.sidebar-mode .window{
     <div class="tabs">
       <button class="tab active" data-page="mods" onclick="setPage('mods')">MODS</button>
       <button class="tab" data-page="settings" onclick="setPage('settings')">CONFIGURAÇÕES</button>
-      <button class="tab" data-page="profiles" onclick="setPage('profiles')">PROFILES</button>
+      <button class="tab" data-page="profiles" onclick="setPage('profiles')">PERFIS</button>
     </div>
     <div class="runtime-status"><span class="runtime-dot"></span> IN-GAME · ESC TO CLOSE</div>
     <button class="close" onclick="closeGameScreen()">×</button>
@@ -246,9 +247,14 @@ body.ingame #client.sidebar-mode .window{
     <main class="settings-content" id="settingsContent"></main>
   </div>
 
-  <div class="page" id="profilesPage">
-    <div class="page-title">PROFILES</div><div id="profileList"></div>
-    <div class="setting"><div>Create profile<small>Save your current module configuration.</small></div><button onclick="saveProfile()">CREATE</button></div>
+  <div class="page profiles-page" id="profilesPage">
+    <main class="profiles-content">
+      <div class="profiles-heading">
+        <div><div class="page-title">PERFIS</div><div class="profiles-subtitle">Gerencie e alterne entre suas configurações.</div></div>
+        <button class="profiles-create" onclick="openProfileModal()">＋ CRIAR PERFIL</button>
+      </div>
+      <div class="profiles-grid" id="profileList"></div>
+    </main>
   </div>
 </div>
 </section>
@@ -262,7 +268,7 @@ body.ingame #client.sidebar-mode .window{
     <div class="modal-actions"><button onclick="closeModal()">CANCEL</button><button class="save" onclick="saveConfig()">SAVE CHANGES</button></div>
   </div>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast"></div><div class="profile-modal-bg" id="profileCreateModal" onclick="if(event.target===this)closeProfileModal()"><div class="profile-modal"><h2>NOVO PERFIL</h2><p>Escolha um nome para salvar as configurações atuais dos módulos.</p><input id="newProfileName" maxlength="24" placeholder="Nome do perfil" onkeydown="if(event.key==='Enter')createProfile()"><div class="profile-modal-actions"><button class="profile-modal-cancel" onclick="closeProfileModal()">CANCELAR</button><button class="profile-modal-confirm" onclick="createProfile()">CRIAR</button></div></div></div>
 
 
 <script>
@@ -537,20 +543,17 @@ function setSettingsCategory(category,button){
  if(button)button.classList.add('active');
  renderSettingsCategory(category);
 }
-function saveProfile(){var name=prompt('Profile name:');if(!name || !name.trim())return;profiles[name.trim()]=modules.map(m=>({on:m.on,config:m.config}));localStorage.setItem('elyx_profiles',JSON.stringify(profiles));renderProfiles();toast('Profile saved')}
-function renderProfiles(){
- var area=document.getElementById('profileList');area.innerHTML='';
- Object.keys(profiles).forEach(name=>{
-  var row=document.createElement('div');row.className='setting';
-  var title=document.createElement('span');title.textContent=name;
-  var actions=document.createElement('div');
-  var load=document.createElement('button');load.textContent='LOAD';
-  load.onclick=()=>{profiles[name].forEach((data,i)=>{if(modules[i]){modules[i].on=data.on;modules[i].config=data.config||{}}});persist();syncAllModules();render();toast('Profile loaded')};
-  var del=document.createElement('button');del.textContent='DELETE';
-  del.onclick=()=>{delete profiles[name];localStorage.setItem('elyx_profiles',JSON.stringify(profiles));renderProfiles()};
-  actions.append(load,del);row.append(title,actions);area.append(row);
- });
-}
+var activeProfile=localStorage.getItem('elyx_active_profile')||'';
+function saveProfiles(){localStorage.setItem('elyx_profiles',JSON.stringify(profiles));localStorage.setItem('elyx_active_profile',activeProfile)}
+function captureProfile(){return modules.map(function(m){return {on:!!m.on,config:Object.assign({},m.config||{})}})}
+function openProfileModal(){var modal=document.getElementById('profileCreateModal');modal.classList.add('show');var input=document.getElementById('newProfileName');input.value='';input.focus()}
+function closeProfileModal(){document.getElementById('profileCreateModal').classList.remove('show')}
+function createProfile(){var input=document.getElementById('newProfileName'),name=input.value.trim();if(!name){toast('Digite um nome para o perfil.');input.focus();return}if(Object.prototype.hasOwnProperty.call(profiles,name)){toast('Esse perfil já existe.');return}profiles[name]=captureProfile();activeProfile=name;saveProfiles();closeProfileModal();renderProfiles();toast('Perfil criado e selecionado')}
+function loadProfile(name){var data=profiles[name];if(!Array.isArray(data)){toast('Não foi possível carregar esse perfil.');return}modules.forEach(function(m,i){var state=data[i];if(state){m.on=!!state.on;m.config=Object.assign({},state.config||{})}});activeProfile=name;persist();saveProfiles();syncAllModules();render();renderProfiles();toast('Perfil carregado: '+name)}
+function duplicateProfile(name){var base=name+' (Cópia)',copy=base,n=2;while(Object.prototype.hasOwnProperty.call(profiles,copy)){copy=base+' '+n++}profiles[copy]=JSON.parse(JSON.stringify(profiles[name]));saveProfiles();renderProfiles();toast('Perfil duplicado')}
+function deleteProfile(name){if(!confirm('Excluir o perfil '+name+'?'))return;delete profiles[name];if(activeProfile===name)activeProfile='';saveProfiles();renderProfiles();toast('Perfil excluído')}
+function escapeProfileText(value){return String(value).replace(/[&<>"']/g,function(c){var map={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'};return map[c]||'&#39;'})}
+function renderProfiles(){var area=document.getElementById('profileList');if(!area)return;var names=Object.keys(profiles);if(!names.length){area.innerHTML='<div class="profiles-empty"><div class="profiles-empty-icon">▤</div><strong>Nenhum perfil criado</strong><span>Crie um perfil para guardar suas configurações e alternar entre elas.</span></div>';return}area.innerHTML='';names.forEach(function(name){var data=profiles[name],valid=Array.isArray(data)?data:[],enabled=valid.filter(function(item){return item&&item.on}).length;var card=document.createElement('article');card.className='profile-card'+(activeProfile===name?' selected':'');card.innerHTML='<div class="profile-top"><div class="profile-name">'+escapeProfileText(name)+'</div>'+(activeProfile===name?'<span class="profile-status">SELECIONADO</span>':'')+'</div><div class="profile-info">'+enabled+' módulos ativos · '+valid.length+' módulos salvos</div><div class="profile-actions"><button class="profile-action load" data-action="load">CARREGAR</button><button class="profile-action" data-action="duplicate">DUPLICAR</button><button class="profile-action delete" data-action="delete">EXCLUIR</button></div>';card.querySelector('[data-action="load"]').onclick=function(){loadProfile(name)};card.querySelector('[data-action="duplicate"]').onclick=function(){duplicateProfile(name)};card.querySelector('[data-action="delete"]').onclick=function(){deleteProfile(name)};area.appendChild(card)})}
 function about(){document.getElementById('modalTitle').innerHTML='ELYX <span>CLIENT</span>';document.getElementById('modalDescription').textContent='ELYX Client 0.4.0 · Minecraft 1.8.9 · In-game HTML interface.';document.getElementById('configControls').innerHTML='';document.getElementById('modal').classList.add('show');syncModalTitle()}
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.getElementById('modal').classList.contains('show'))closeModal();else closeGameScreen()}});
