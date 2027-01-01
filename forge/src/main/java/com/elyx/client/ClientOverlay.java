@@ -52,6 +52,19 @@ public class ClientOverlay {
 
         Minecraft minecraft = Minecraft.getMinecraft();
         GuiScreen currentScreen = minecraft.currentScreen;
+
+        // Give the in-world ClickGUI shortcut priority over Main Menu
+        // replacement logic. This prevents a screen transition from consuming
+        // the tick before Right Shift is handled.
+        while (OPEN_GUI.isPressed()) {
+            if (minecraft.theWorld != null && currentScreen == null) {
+                System.out.println("[ELYX] Right Shift -> clickgui.html (in-game)");
+                minecraft.displayGuiScreen(new ElyxBrowserScreen(false));
+                lastScreen = minecraft.currentScreen;
+                return;
+            }
+        }
+
         if (currentScreen instanceof GuiMainMenu) {
             if (currentScreen == suppressedMainMenu) {
                 lastScreen = currentScreen;
@@ -77,12 +90,6 @@ public class ClientOverlay {
         while (TOGGLE_HUD.isPressed()) {
             hudEnabled = !hudEnabled;
             ElyxModuleManager.get().setOverlaysVisible(hudEnabled);
-        }
-
-        while (OPEN_GUI.isPressed()) {
-            if (minecraft.currentScreen == null && minecraft.theWorld != null) {
-                minecraft.displayGuiScreen(new ElyxBrowserScreen(false));
-            }
         }
 
         while (OPEN_HUD_EDITOR.isPressed()) {
