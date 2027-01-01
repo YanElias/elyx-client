@@ -501,6 +501,12 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
                     if ("closeInterface".equals(action)) {
                         minecraft.displayGuiScreen(null);
                     } else if ("openHudEditor".equals(action)) {
+                        if (minecraft.theWorld == null || minecraft.thePlayer == null
+                                || (minecraft.currentScreen instanceof ElyxBrowserScreen
+                                    && ((ElyxBrowserScreen) minecraft.currentScreen).isMainMenu())) {
+                            callback.failure(409, "HUD editor is only available in-game");
+                            return;
+                        }
                         minecraft.displayGuiScreen(new ElyxHudEditorScreen(true));
                     } else if ("openSingleplayer".equals(action)) {
                         minecraft.displayGuiScreen(new GuiSelectWorld(minecraft.currentScreen));

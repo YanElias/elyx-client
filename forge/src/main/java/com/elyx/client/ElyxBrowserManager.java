@@ -445,6 +445,12 @@ public final class ElyxBrowserManager {
                 }
                 String code = errorCode == null ? "UNKNOWN" : errorCode.name();
                 LOG.warn(TAG + "Page load error: " + code + " (" + errorText + ") url=" + failedUrl);
+                if (frame == null || frame.isMain()) {
+                    synchronized (lock) {
+                        loadedPage = null;
+                        loadedIngame = false;
+                    }
+                }
                 Listener l = listener;
                 if (l != null && (frame == null || frame.isMain())) {
                     l.onLoadError(code, String.valueOf(errorText), String.valueOf(failedUrl));
