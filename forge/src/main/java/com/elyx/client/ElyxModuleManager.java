@@ -430,7 +430,8 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             }
             if (!"closeInterface".equals(action) && !"openHudEditor".equals(action)
                     && !"openSingleplayer".equals(action) && !"openMultiplayer".equals(action)
-                    && !"openOptions".equals(action) && !"quitGame".equals(action)) {
+                    && !"openOptions".equals(action) && !"quitGame".equals(action)
+                    && !"openClickGui".equals(action) && !"resetHudLayout".equals(action)) {
                 callback.failure(400, "Unsupported ELYX client action: " + action);
                 return true;
             }
@@ -507,7 +508,19 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
                             callback.failure(409, "HUD editor is only available in-game");
                             return;
                         }
-                        minecraft.displayGuiScreen(new ElyxHudEditorScreen(true));
+                        minecraft.displayGuiScreen(new ElyxBrowserScreen("hud-editor.html"));
+                    } else if ("openClickGui".equals(action)) {
+                        minecraft.displayGuiScreen(new ElyxBrowserScreen());
+                    } else if ("resetHudLayout".equals(action)) {
+                        resetModulePositions();
+                        for (ModuleState state : states.values()) {
+                            if (state != null) {
+                                state.scale = 1.0D;
+                                state.locked = false;
+                                clampPosition(state);
+                            }
+                        }
+                        saveSettings();
                     } else if ("openSingleplayer".equals(action)) {
                         minecraft.displayGuiScreen(new GuiSelectWorld(minecraft.currentScreen));
                     } else if ("openMultiplayer".equals(action)) {
@@ -544,6 +557,8 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             value.put("locked", Boolean.valueOf(state.locked));
             snapshot.put(id, value);
         }
+        snapshot.put("_viewportWidth", Integer.valueOf(viewportWidth));
+        snapshot.put("_viewportHeight", Integer.valueOf(viewportHeight));
         return snapshot;
     }
 
