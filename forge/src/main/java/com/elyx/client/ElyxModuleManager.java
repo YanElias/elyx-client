@@ -532,6 +532,10 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
                         minecraft.shutdown();
                     }
                     callback.success("ok");
+                } catch (IOException error) {
+                    LOG.error("[ELYX] Could not save HUD layout", error);
+                    callback.failure(500, error.getMessage() == null
+                        ? "Could not save HUD layout" : error.getMessage());
                 } catch (RuntimeException error) {
                     callback.failure(500, error.getMessage() == null
                         ? error.getClass().getSimpleName() : error.getMessage());
