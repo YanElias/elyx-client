@@ -175,6 +175,61 @@ body.ingame #client.sidebar-mode .window{
 </style>
 </head>
 <body class="ingame">
+<section id="client">
+<div class="window">
+  <header class="header">
+    <div class="brand"><div class="brand-icon">E</div><div class="brand-name">ELYX <span>CLIENT</span></div></div>
+    <div class="tabs">
+      <button class="tab active" data-page="mods" onclick="setPage('mods')">MODS</button>
+      <button class="tab" data-page="settings" onclick="setPage('settings')">SETTINGS</button>
+      <button class="tab" data-page="profiles" onclick="setPage('profiles')">PROFILES</button>
+    </div>
+    <div class="runtime-status"><span class="runtime-dot"></span> IN-GAME · ESC TO CLOSE</div>
+    <button class="close" onclick="closeGameScreen()">×</button>
+  </header>
+
+  <div class="body" id="modsPage">
+    <aside class="sidebar">
+      <div class="sidebar-title">CATEGORIES</div>
+      <button class="category active" onclick="setCategory('All',this)"><span class="cat-icon">☷</span><span class="cat-label">All modules</span></button>
+      <button class="category" onclick="setCategory('Popular',this)"><span class="cat-icon">★</span><span class="cat-label">Popular</span></button>
+      <button class="category" onclick="setCategory('Favorites',this)"><span class="cat-icon">☆</span><span class="cat-label">Favorites</span></button>
+      <div class="sidebar-title">MODULES</div>
+      <button class="category" onclick="setCategory('PvP',this)"><span class="cat-icon">⚔</span><span class="cat-label">PvP</span></button>
+      <button class="category" onclick="setCategory('HUD',this)"><span class="cat-icon">▣</span><span class="cat-label">HUD</span></button>
+      <button class="category" onclick="setCategory('Visual',this)"><span class="cat-icon">◉</span><span class="cat-label">Visual</span></button>
+      <button class="category" onclick="setCategory('Utility',this)"><span class="cat-icon">⚙</span><span class="cat-label">Utility</span></button>
+    </aside>
+    <main class="content">
+      <div class="toolbar">
+        <button class="filter active" onclick="setFilter('All',this)">ALL</button>
+        <button class="filter" onclick="setFilter('New',this)">NEW</button>
+        <button class="filter" onclick="setFilter('HUD',this)">HUD</button>
+        <button class="filter" onclick="setFilter('PvP',this)">PVP</button>
+        <button class="filter" onclick="setFilter('Favorites',this)">★</button>
+        <input id="search" class="search" placeholder="⌕ Search modules..." oninput="render()">
+      </div>
+      <div class="grid-scroll"><div class="grid" id="grid"></div></div>
+    </main>
+  </div>
+
+  <div class="page" id="settingsPage">
+    <div class="page-title">CLIENT SETTINGS</div>
+    <div class="setting"><div>Interface scale<small>Adjust the client interface size.</small></div><select onchange="setScale(this.value)"><option value="90">90%</option><option value="100" selected>100%</option><option value="110">110%</option></select></div>
+    <div class="setting"><div>Interface animations<small>Enable visual transitions.</small></div><input id="animationsSetting" type="checkbox" checked onchange="saveGeneral('animations',this.checked)"></div>
+    <div class="setting"><div>Accent color<small>Choose the interface highlight color.</small></div><select onchange="setAccent(this.value)"><option value="#e8c94b">Yellow</option><option value="#d5d5d5">Silver</option><option value="#d9a45c">Amber</option></select></div>
+    <div class="setting"><div>Compact sidebar mode<small>Use a narrower Badlion-style module rail. This is optional.</small></div><input id="sidebarModeSetting" type="checkbox" onchange="setSidebarMode(this.checked)"></div>
+    <div class="setting"><div>HUD Editor<small>Select, move, scale and toggle individual HUD modules.</small></div><button onclick="openHudEditor()">OPEN</button></div>
+    <div class="setting"><div>Reset modules<small>Restore all module settings.</small></div><button onclick="resetModules()">RESET</button></div>
+  </div>
+
+  <div class="page" id="profilesPage">
+    <div class="page-title">PROFILES</div><div id="profileList"></div>
+    <div class="setting"><div>Create profile<small>Save your current module configuration.</small></div><button onclick="saveProfile()">CREATE</button></div>
+  </div>
+</div>
+</section>
+
 
 <div class="modal-bg" id="modal">
   <div class="modal">
