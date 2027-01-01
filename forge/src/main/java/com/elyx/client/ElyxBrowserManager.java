@@ -222,8 +222,13 @@ public final class ElyxBrowserManager {
             }
             loadedPage = pageName;
             loadedIngame = ingame;
-            browser.loadURL(interfaceFile.toURI().toString()
-                + (ingame ? "?ingame=1" : ""));
+            String targetUrl = interfaceFile.toURI().toString()
+                + (ingame ? "?ingame=1" : "");
+            LOG.info(TAG + "Loading interface page=" + pageName
+                + ", ingame=" + ingame + ", url=" + targetUrl);
+            System.out.println(TAG + "Loading interface page=" + pageName
+                + ", ingame=" + ingame + ", url=" + targetUrl);
+            browser.loadURL(targetUrl);
         }
     }
 
