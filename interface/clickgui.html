@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ELYX Client</title>
+<style>
+:root{--accent:#e8c94b;--bg:#191b1e;--panel:#202225;--text:#eee;--muted:#92969b}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#77715a #202226}
+*::-webkit-scrollbar{width:8px;height:8px}
+*::-webkit-scrollbar-track{background:#1b1d20;border-radius:99px}
+*::-webkit-scrollbar-thumb{background:linear-gradient(#8a8055,#625b40);border:2px solid #1b1d20;border-radius:99px}
+*::-webkit-scrollbar-thumb:hover{background:linear-gradient(#c8b45b,#9b873e)}
+body{margin:0;overflow:hidden;background:#111;color:#eeeeee;font-family:Arial,Helvetica,sans-serif}
+button,input,select{font:inherit}
+button{cursor:pointer;transition:.16s ease}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid #e8c94b;outline-offset:2px}
+.no-animations *, .no-animations *:before,.no-animations *:after{transition:none!important;animation:none!important}
+.scene{position:fixed;top:-20px;right:-20px;bottom:-20px;left:-20px;background:linear-gradient(180deg,transparent 45%,#263b30),radial-gradient(ellipse at 50% 25%,#91a9a1,transparent 40%),linear-gradient(#526d75,#8ca49a 45%,#4d6846);filter:blur(7px);transform:scale(1.04)}
+.scene:after{content:"";position:absolute;bottom:0;width:100%;height:42%;background:linear-gradient(150deg,#476c46,#263b30);clip-path:polygon(0 50%,18% 15%,35% 55%,52% 10%,72% 50%,88% 15%,100% 45%,100% 100%,0 100%)}
+.shade{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(9,13,16,0.361);pointer-events:none}
+#home{position:fixed;top:0;right:0;bottom:0;left:0}
+.corner-left,.corner-right{position:absolute;top:12px}
+.corner-left{right:47px}.corner-right{right:13px}
+.window-button{width:27px;height:26px;color:#ddd;background:rgba(23,25,27,0.800);border:1px solid rgba(255,255,255,0.208);border-radius:5px;font-size:16px}
+.window-button:hover,.home-bottom button:hover{color:#e8c94b;border-color:#e8c94b;background:rgba(255,255,255,0.094);transform:translateY(-1px)}
+.home-center{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:270px;text-align:center}
+.logo{width:66px;height:66px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;border:2px solid #e8c94b;border-radius:19px 19px 8px 8px;font-size:39px;font-weight:900;color:#e8c94b;background:linear-gradient(145deg,rgba(41,42,39,0.800),rgba(17,17,17,0.533));box-shadow:0 0 28px rgba(232,201,75,0.125);position:relative}
+.logo:after{content:"";position:absolute;top:5px;right:5px;bottom:5px;left:5px;border:1px solid rgba(255,255,255,0.188);border-radius:13px 13px 5px 5px}
+.logo-name{font-size:13px;font-weight:bold;letter-spacing:3px;margin-bottom:17px}
+.logo-name span{color:#e8c94b}
+.home-buttons{display:flex;flex-direction:column;gap:7px}
+.home-button{width:100%;height:33px;background:rgba(32,35,38,0.851);border:1px solid rgba(255,255,255,0.208);border-radius:5px;color:#eee;font-size:10px;letter-spacing:2px;text-transform:uppercase}
+.home-button:hover{background:rgba(255,255,255,0.125);border-color:rgba(255,255,255,0.459);transform:translateY(-1px);box-shadow:0 4px 14px rgba(0,0,0,0.267)}
+.home-bottom{position:absolute;bottom:17px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+.home-bottom button{width:34px;height:32px;color:#ddd;background:rgba(32,35,38,0.851);border:1px solid rgba(255,255,255,0.208);border-radius:6px;font-size:16px}
+.home-version,.home-credit{position:absolute;bottom:10px;color:rgba(255,255,255,0.627);font-size:9px}
+.home-version{left:12px}.home-credit{right:12px}
+#minimized{display:none;position:fixed;bottom:12px;left:12px;width:40px;height:40px;place-items:center;background:#202225;color:#e8c94b;border:1px solid #e8c94b;border-radius:10px;font-size:21px;font-weight:bold;cursor:pointer;z-index:20}
+#minimized.visible{display:flex;align-items:center;justify-content:center}
+#client{position:fixed;top:0;right:0;bottom:0;left:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.333);backdrop-filter:blur(5px)}
+#client.open{display:flex}
+.window{width:95vw;max-width:940px;height:90vh;max-height:590px;display:flex;flex-direction:column;overflow:hidden;background:rgba(27,29,32,.97);border:1px solid rgba(255,255,255,0.165);border-radius:12px;box-shadow:0 20px 70px rgba(0,0,0,0.733)}
+.header{height:59px;flex-shrink:0;display:flex;align-items:center;gap:20px;padding:0 17px;border-bottom:1px solid rgba(255,255,255,0.125)}
+.brand{display:flex;align-items:center;gap:9px;min-width:195px}
+.brand-icon{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:2px solid #e8c94b;border-radius:10px 10px 4px 4px;color:#e8c94b;font-weight:900;font-size:19px}
+.brand-name{font-size:15px;font-weight:bold;letter-spacing:1px}.brand-name span{color:#e8c94b;font-weight:normal}
+.tabs{display:flex;gap:5px;flex:1}
+.tab{height:31px;padding:0 16px;color:#aaa;background:transparent;border:1px solid transparent;border-radius:5px;font-size:9px;letter-spacing:2px}
+.tab:hover{background:rgba(255,255,255,0.071);color:#fff;border-color:rgba(255,255,255,0.125);transform:translateY(-1px)}
+.tab.active{color:#e8c94b;background:rgba(255,255,255,0.047);border-color:rgba(255,255,255,0.125)}
+.close{width:29px;height:29px;background:rgba(255,255,255,0.043);border:1px solid rgba(255,255,255,0.145);border-radius:5px;color:#ddd;font-size:20px}
+.close:hover{color:#e8c94b;background:rgba(255,255,255,0.094);border-color:#e8c94b}
+.body{display:flex;flex:1;min-height:0}
+.sidebar{width:175px;flex-shrink:0;padding:14px 10px;border-right:1px solid rgba(255,255,255,0.125)}
+.sidebar-title{padding:4px 9px 13px;color:#858585;font-size:9px;letter-spacing:2px}
+.category{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 10px;margin-bottom:3px;text-align:left;background:transparent;color:#aaa;border:1px solid transparent;border-radius:5px;font-size:11px}
+.category:hover{background:rgba(255,255,255,0.071);color:#fff;border-color:rgba(255,255,255,0.094);transform:translateX(2px)}
+.category.active{color:#e8c94b;background:rgba(255,255,255,0.063);border-color:rgba(255,255,255,0.094)}
+.cat-icon{width:15px;text-align:center}
+.content{flex:1;min-width:0;padding:13px;display:flex;flex-direction:column}
+.toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:11px}
+.filter{height:28px;padding:0 12px;color:#aaa;background:rgba(255,255,255,0.031);border:1px solid rgba(255,255,255,0.125);border-radius:5px;font-size:9px;letter-spacing:1px}
+.filter:hover{background:rgba(255,255,255,0.078);border-color:rgba(255,255,255,0.314);color:#fff;transform:translateY(-1px)}
+.filter.active{color:#e8c94b;border-color:rgba(188,163,66,0.502);background:rgba(255,255,255,0.071)}
+.search{flex:1;min-width:100px;max-width:220px;height:29px;margin-left:auto;padding:0 10px;color:white;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.145);border-radius:5px;font-size:11px}
+.search:focus{border-color:#e8c94b;outline:0}
+.grid-scroll{flex:1;overflow:auto;padding:2px 5px 5px 1px}
+.grid{display:flex;flex-wrap:wrap;margin:-5px}
+.module{width:calc(33.333% - 10px);margin:5px;min-height:166px;display:flex;flex-direction:column;overflow:hidden;position:relative;background:linear-gradient(145deg,#292c30,#222529 58%,#1e2023);border:1px solid rgba(255,255,255,0.094);border-radius:11px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.031);transition:.18s}
+.module:before{content:"";position:absolute;top:0;right:auto;bottom:0;left:0;width:2px;background:#e8c94b;opacity:0;transition:opacity .18s}
+.module:hover{border-color:rgba(255,255,255,0.333);background:rgba(255,255,255,0.051);transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,0.200)}
+.module:hover:before,.module.enabled:before{opacity:.9}
+.module.enabled{border-color:rgba(187,164,69,0.400);background:linear-gradient(145deg,#302f27,#242528 65%)}
+.module-main{flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:13px 13px 8px;gap:8px}
+.module-topline{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.module-icon{width:34px;height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:rgba(255,255,255,0.039);border:1px solid rgba(255,255,255,0.078);font-size:20px;color:#e8c94b;text-shadow:0 2px 12px rgba(0,0,0,0.533)}
+.module-state{font-size:8px;letter-spacing:1px;text-transform:uppercase;color:#777;background:rgba(255,255,255,0.031);border:1px solid rgba(255,255,255,0.063);border-radius:99px;padding:4px 7px;white-space:nowrap}
+.module.enabled .module-state{color:#e8c94b;border-color:rgba(197,170,74,0.271);background:rgba(232,201,75,0.063)}
+.module-name{font-size:12px;font-weight:700;color:#f1f1f1}
+.module-desc{font-size:9px;line-height:1.45;color:#92969b;min-height:25px}
+.module-meta{display:flex;align-items:center;gap:6px;margin-top:auto}
+.module-tag{font-size:7px;letter-spacing:1px;text-transform:uppercase;color:#aeb0b2;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.071);border-radius:4px;padding:3px 6px}
+.module-actions{height:30px;display:flex;border-top:1px solid rgba(255,255,255,0.090);background:rgba(23,25,28,0.333)}
+.module-actions button{flex:1;color:#aaa;background:transparent;border:0;font-size:8px;letter-spacing:1.1px}
+.module-actions button:hover{background:rgba(232,201,75,0.071);color:#e8c94b}
+.module-actions button.favorite{flex:0 0 37px;color:#777;font-size:14px}
+.module-actions button.favorite.active{color:#e8c94b}
+.module-actions button+button:last-child{flex:0 0 37px;border-left:1px solid rgba(255,255,255,0.090);font-size:14px}
+.toggle{height:29px;color:#aaa;background:#34373b;border:0;font-size:8px;font-weight:bold;letter-spacing:1.3px}
+.toggle:hover{filter:brightness(1.15)}
+.toggle.on{background:linear-gradient(90deg,#e8c94b,#d7b83d);color:#171717}
+.empty{width:100%;padding:50px;text-align:center;color:#999;font-size:12px;line-height:1.8}
+.page{display:none;flex:1;overflow:auto;padding:20px}
+.page.show{display:block}
+.page-title{color:#e8c94b;font-size:12px;letter-spacing:2px;margin-bottom:15px}
+.setting{min-height:57px;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;border-bottom:1px solid rgba(255,255,255,0.075);font-size:11px}
+.setting small{display:block;color:#888;margin-top:5px}
+.setting select,.setting button{padding:7px 11px;color:#ddd;background:rgba(255,255,255,0.043);border:1px solid rgba(255,255,255,0.145);border-radius:5px;font-size:10px}
+.setting button:hover{border-color:#e8c94b;color:#e8c94b}
+.setting input{accent-color:#e8c94b}
+.modal-bg{position:fixed;top:0;right:0;bottom:0;left:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.600);z-index:10}
+.modal-bg.show{display:flex}
+.modal{width:92vw;max-width:400px;max-height:85vh;overflow:auto;padding:19px;background:#222427;border:1px solid rgba(255,255,255,0.188);border-radius:10px;box-shadow:0 15px 60px rgba(0,0,0,0.667)}
+.modal-head{display:flex;justify-content:space-between;align-items:center}
+.modal h2{margin:0;font-size:14px;letter-spacing:1px}
+.modal h2 span{color:#e8c94b}
+.modal-description{color:#999;font-size:11px;line-height:1.5;margin:12px 0}
+.config-row{min-height:42px;display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid rgba(255,255,255,0.078);font-size:11px}
+.config-row input[type=checkbox]{accent-color:#e8c94b}
+.config-row input[type=range]{width:125px;accent-color:#e8c94b}
+.config-row input[type=text],.config-row select{width:130px;padding:6px;color:white;background:#151719;border:1px solid rgba(255,255,255,0.145);border-radius:5px;font-size:10px}
+.modal-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:16px}
+.modal-actions button{padding:8px 13px;border:1px solid rgba(255,255,255,0.145);border-radius:5px;background:rgba(255,255,255,0.047);color:#ddd;font-size:10px}
+.modal-actions .save{background:#e8c94b;border-color:#e8c94b;color:#171717;font-weight:bold}
+.toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,15px);opacity:0;padding:10px 16px;background:#25272a;border:1px solid rgba(255,255,255,0.145);border-radius:6px;color:#eee;font-size:11px;transition:.2s;pointer-events:none;z-index:30}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.runtime-status{display:flex;align-items:center;color:#a9a9a9;font-size:8px;letter-spacing:1.2px;white-space:nowrap}
+.runtime-dot{display:inline-block;width:6px;height:6px;margin-right:7px;border-radius:50%;background:#8dbb75}
+body.ingame .scene,body.ingame .shade,body.ingame #home{display:none!important}
+body.ingame #client{display:flex;background:transparent}
+body.ingame #client .window{width:94vw;max-width:1080px;height:92vh;max-height:680px}
+body.ingame .close{display:block}
+#client.sidebar-mode{align-items:stretch;justify-content:flex-start;background:rgba(0,0,0,0.200)}
+#client.sidebar-mode .window{width:94vw;max-width:450px;height:100vh;max-height:100vh;margin:0 auto 0 0;border-radius:0 12px 12px 0;border-left:0;box-shadow:12px 0 42px rgba(0,0,0,0.533)}
+#client.sidebar-mode .header{height:54px;padding:0 12px;gap:10px}
+#client.sidebar-mode .brand{min-width:126px;gap:7px}
+#client.sidebar-mode .brand-icon{width:28px;height:28px;font-size:16px}
+#client.sidebar-mode .brand-name{font-size:12px;letter-spacing:.7px}
+#client.sidebar-mode .tabs{gap:2px}
+#client.sidebar-mode .tab{padding:0 8px;font-size:8px;letter-spacing:1px}
+#client.sidebar-mode .sidebar{width:62px;padding:12px 5px;background:#17191c}
+#client.sidebar-mode .sidebar-title{font-size:0;padding:0 0 10px;text-align:center}
+#client.sidebar-mode .category{justify-content:center;padding:0;font-size:0;height:38px;margin-bottom:5px}
+#client.sidebar-mode .category .cat-icon{font-size:16px;width:auto}
+#client.sidebar-mode .content{padding:10px 9px}
+#client.sidebar-mode .toolbar{gap:4px;margin-bottom:8px}
+#client.sidebar-mode .filter{height:25px;padding:0 8px;font-size:8px}
+#client.sidebar-mode .search{height:26px;min-width:85px;font-size:10px}
+#client.sidebar-mode .grid{margin:-3px}
+#client.sidebar-mode .module{width:calc(50% - 6px);margin:3px;min-height:143px}
+#client.sidebar-mode .module-main{padding:10px 9px 6px;gap:6px}
+#client.sidebar-mode .module-icon{width:29px;height:29px;flex-basis:29px;font-size:18px}
+#client.sidebar-mode .module-name{font-size:10px}
+#client.sidebar-mode .module-desc{font-size:8px;min-height:22px}
+#client.sidebar-mode .module-tag{font-size:6px}
+#client.sidebar-mode .module-state{font-size:7px;padding:3px 5px}
+#client.sidebar-mode .module-actions{height:27px}
+#client.sidebar-mode .module-actions button{font-size:8px}
+#client.sidebar-mode .toggle{height:24px;font-size:8px}
+@media(max-width:650px){.brand{min-width:auto}.brand-name{font-size:12px}.header{gap:8px;padding:0 9px}.tab{padding:0 7px;font-size:8px}.sidebar{width:110px}.grid{margin:-3px}.module{width:calc(50% - 6px);margin:3px}}
+@media(max-width:430px){.sidebar{width:88px}.content{padding:9px}.toolbar{gap:4px}.filter{padding:0 8px}.grid{margin:-3px}.module{width:calc(50% - 6px);margin:3px;min-height:125px}.brand{gap:6px}.brand-icon{width:27px;height:27px}#client.sidebar-mode .window{width:100vw;border-radius:0}#client.sidebar-mode .sidebar{width:52px}#client.sidebar-mode .brand{min-width:0}#client.sidebar-mode .brand-name{display:none}#client.sidebar-mode .tab{padding:0 5px}}
+.logo,.brand-icon,.module-icon,.logo-name span,.brand-name span,.tab.active,.category.active,.page-title,.modal h2 span{color:#e8c94b}
+.logo,.brand-icon{border-color:#e8c94b}
+.module:before{background:#e8c94b}
+.module.enabled .module-state{color:#e8c94b}
+body.ingame{background:transparent}
+
+/* Keep compact sidebar mode active inside the Minecraft/JCEF runtime. */
+body.ingame #client.sidebar-mode{
+  align-items:stretch;
+  justify-content:flex-start;
+  background:rgba(0,0,0,0.200);
+}
+body.ingame #client.sidebar-mode .window{
+  width:94vw;
+  max-width:450px;
+  height:100vh;
+  max-height:100vh;
+  margin:0 auto 0 0;
+  border-radius:0 12px 12px 0;
+  border-left:0;
+  box-shadow:12px 0 42px rgba(0,0,0,0.533);
+}
+</style>
+</head>
+<body class="ingame">
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-head"><h2 id="modalTitle">MODULE <span>OPTIONS</span></h2><button class="window-button" onclick="closeModal()">×</button></div>
+    <p class="modal-description" id="modalDescription"></p>
+    <div id="configControls"></div>
+    <div class="modal-actions"><button onclick="closeModal()">CANCEL</button><button class="save" onclick="saveConfig()">SAVE CHANGES</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+
+<script>
+// Compatibility helpers for the older Chromium build used by legacy MCEF.
+if (!NodeList.prototype.forEach) NodeList.prototype.forEach = Array.prototype.forEach;
+if (!String.prototype.includes) String.prototype.includes = function(value){return this.indexOf(value)!==-1};
+if (!Array.prototype.find) Array.prototype.find = function(callback){for(var i=0;i<this.length;i++){if(callback(this[i],i,this))return this[i]}return undefined};
+if (!Object.assign) Object.assign = function(target){for(var i=1;i<arguments.length;i++){var source=arguments[i]||{};for(var key in source){if(Object.prototype.hasOwnProperty.call(source,key))target[key]=source[key]}}return target};
+if (!Element.prototype.append) Element.prototype.append = function(){
+ for(var i=0;i<arguments.length;i++){
+  var item=arguments[i];
+  this.appendChild(item instanceof Node ? item : document.createTextNode(String(item)));
+ }
+};
+
+var definitions=[
+['Keystrokes','⌨','HUD','Shows pressed keys.','Popular',['Show mouse buttons','Show key labels','Background opacity']],
+['FPS','◴','HUD','Displays frames per second.','Popular',['Show minimum FPS','Text size']],
+['CPS','◉','HUD','Clicks per second counter.','Popular',['Left click counter','Right click counter']],
+['Armor Status','⬡','HUD','Displays armor status.','Popular',['Show durability','Show item icons']],
+['Coordinates','⌖','HUD','Displays player coordinates.','',['Show XYZ','Show direction']],
+['Direction','◉','HUD','Displays current direction.','',['Show cardinal direction']],
+['Potion Effects','⚗','HUD','Displays potion effects.','',['Show icons','Show duration']],
+['Ping','⌁','HUD','Displays connection latency.','',['Show server name']],
+['Clock','◷','HUD','Displays a clock.','',['24-hour format','Show seconds']],
+['Scoreboard','▤','HUD','Scoreboard appearance.','',['Hide background','Compact mode']],
+['Toggle Sprint','➤','Utility','Sprint toggle indicator.','Popular',['Show indicator','Show status']],
+['Toggle Sneak','♟','Utility','Sneak toggle indicator.','',['Show indicator']],
+['Zoom','⌕','Visual','Temporary visual zoom.','Popular',['Zoom level','Smooth zoom']],
+['Fullbright','◐','Visual','Brightness adjustment.','',['Brightness level']],
+['Animations','♧','Visual','Animation settings.','New',['Animation speed','Item animation']],
+['Item Physics','◇','Visual','Item visual effects.','New',['Rotation speed','Enable rotation']],
+['Crosshair','⊕','Visual','Crosshair customization.','',['Crosshair size','Thickness','Gap']],
+['Hit Color','✦','Visual','Visual hit effects.','',['Effect intensity']],
+['Block Overlay','⬡','Visual','Block outline customization.','',['Outline thickness','Fill opacity']],
+['Chat','▰','HUD','Chat appearance settings.','',['Timestamps','Compact chat']],
+['Tab List','☷','HUD','Player list customization.','',['Show ping','Show heads']],
+['Time Changer','☼','Visual','Visual time adjustment.','New',['Time of day']],
+['Screenshot','▧','Utility','Screenshot shortcut settings.','',['Hide HUD']],
+['Auto GG','✉','Utility','End-of-match message shortcut.','',['Message']],
+['FOV Changer','◢','Visual','Field of view settings.','',['FOV value']],
+['Block Info','▣','HUD','Block information display.','',['Show block name']],
+['Boss Bar','♛','HUD','Boss bar customization.','',['Compact mode']],
+['Hitboxes','▱','Visual','Collision box visualization.','',['Outline opacity']],
+['Enchantment Glint','✧','Visual','Enchantment visual effect.','',['Glint intensity']],
+['Chat Time','◷','HUD','Message timestamps.','',['24-hour format']],
+['Compass','⌖','HUD','Displays a compact compass.','New',['Show cardinal direction','Show degrees']],
+['Memory','▥','HUD','Displays estimated memory usage.','New',['Show percentage','Text size']],
+['Stopwatch','◴','HUD','A compact stopwatch overlay.','New',['Show milliseconds']],
+['Item Counter','▣','HUD','Displays selected item counts.','New',['Show item name','Compact mode']],
+['Saturation','◉','Visual','Adjust visual color saturation.','New',['Saturation level']],
+['Particles','✳','Visual','Visual particle preferences.','New',['Particle amount']],
+['Menu Blur','▧','Visual','Adds a soft blur behind menus.','New',['Blur strength']],
+['FPS Limiter','◴','Utility','Configure a preferred FPS cap.','New',['FPS limit']],
+['Waypoints','⌖','Utility','Manage saved location markers.','New',['Show distance','Marker size']],
+['Low Graphics','▤','Utility','Simplified visual preferences.','New',['Reduce particles','Hide cosmetics']],
+['Tab Editor','☷','HUD','Customize the player list.','New',['Show ping','Compact layout']],
+['Combo Counter','✦','PvP','Displays a visual combo counter.','Popular',['Show current combo','Show best combo']],
+['Reach Display','↔','PvP','Displays estimated interaction distance for reference.','',['Decimal places','Show unit']],
+['PvP Info','⚔','PvP','A compact panel for match-related visual information.','New',['Show session timer','Show counters']],
+['Target HUD','◎','PvP','Displays a visual information panel for the selected target.','New',['Show name','Show health bar']],
+['Damage Tint','▧','Visual','Adjusts the screen tint after taking damage.','',['Tint opacity','Fade duration']],
+['Item Durability','▤','HUD','Displays durability information for held items.','Popular',['Show percentage','Show item name']],
+['Server Info','⌁','HUD','Displays basic server connection information.','New',['Show address','Show player count']],
+['Playtime','◷','HUD','Displays the current session duration.','New',['Show seconds','Show label']],
+['Weather','☁','Visual','Changes the visual weather presentation.','',['Weather particles','Visual intensity']],
+['Screenshot Preview','▧','Utility','Preview screenshot settings.','New',['Show preview','Preview duration']],
+['Direction HUD','⌖','HUD','Displays direction and cardinal heading.','',['Show degrees','Show cardinal direction']],
+['Coordinates HUD','⌖','HUD','Displays current coordinates in a compact panel.','',['Show XYZ','Copy coordinates']],
+['__reserved_removed_keystrokes_hud__','','HUD','','',[]],
+['__reserved_removed_cps_display__','◉','PvP','Removed duplicate CPS module.','',[]],
+['Hit Counter','✦','PvP','Displays a visual count of registered hits.','New',['Show total','Reset each session']],
+['Session Stats','▤','PvP','Shows simple session statistics.','New',['Show elapsed time','Show counters']]
+];
+
+function loadData(){try{return JSON.parse(localStorage.getItem('elyx_modules')||localStorage.getItem('yellu_modules')||'{}')}catch(e){return {}}}
+var saved=loadData();
+var modules=definitions.map((d,i)=>({id:i,name:d[0],icon:d[1],cat:d[2],desc:d[3],tag:d[4],on:(saved[i] && saved[i].on)||false,favorite:(saved[i] && saved[i].favorite)||false,config:(saved[i] && saved[i].config)||{},hidden:d[0]==='__reserved_removed_keystrokes_hud__'||d[0]==='__reserved_removed_cps_display__'})).filter(m=>!m.hidden);
+var category='All',filter='All',editing=null,draft={};
+var profiles={};try{profiles=JSON.parse(localStorage.getItem('elyx_profiles')||localStorage.getItem('yellu_profiles')||'{}')}catch(e){}
+
+function persist(){var data={};modules.forEach(m=>data[m.id]={on:m.on,favorite:m.favorite,config:m.config});localStorage.setItem('elyx_modules',JSON.stringify(data))}
+function toast(msg){var el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove('show'),1900)}
+function clientAction(action){
+ if(!document.body.classList.contains('ingame')||typeof window.cefQuery!=='function'){
+  toast('This action is available in Minecraft.');return;
+ }
+ window.cefQuery({request:JSON.stringify({action:action}),persistent:false,
+  onSuccess:function(){},onFailure:function(code,message){toast('Minecraft action failed: '+message)}
+ });
+}
+function openHudEditor(){clientAction('openHudEditor')}
+function closeGameScreen(){closeClient();clientAction('closeInterface')}
+function moduleKey(m){return m.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
+function syncModule(m){
+ if(!document.body.classList.contains('ingame')||typeof window.cefQuery!=='function')return;
+ var id=moduleKey(m);
+ window.cefQuery({request:JSON.stringify({action:'module',id:id,enabled:!!m.on,config:m.config||{}}),persistent:false,
+  onSuccess:function(){},onFailure:function(code,message){toast('Module sync failed: '+message)}
+ });
+}
+function syncAllModules(){modules.forEach(syncModule)}
+function syncAllModulesFromJava(){
+ if(!document.body.classList.contains('ingame')||typeof window.cefQuery!=='function')return;
+ window.cefQuery({request:JSON.stringify({action:'getModules'}),persistent:false,
+  onSuccess:function(response){
+   var states;
+   try{states=JSON.parse(response)}catch(error){toast('Could not read saved module settings');return}
+   modules.forEach(function(m){var state=states[moduleKey(m)];if(state){
+    m.on=!!state.enabled;m.config=Object.assign({},m.config||{},state.config||{});
+   }});
+   persist();render();syncAllModules();
+  },
+  onFailure:function(code,message){toast('Module state sync failed: '+message)}
+ });
+}
+window.ELYXUpdateModuleFromJava=function(id,enabled,config){
+ var m=modules.find(function(item){return moduleKey(item)===id});
+ if(!m)return;
+ m.on=!!enabled;m.config=Object.assign({},m.config||{},config||{});
+ persist();render();
+};
+function minimizeClient(){document.getElementById('home').style.display='none';closeClient();document.getElementById('minimized').classList.add('visible')}
+function restoreClient(){document.getElementById('home').style.display='block';document.getElementById('minimized').classList.remove('visible')}
+function openClient(page){if(!page)page='mods';document.getElementById('client').classList.add('open');setPage(page);render()}
+function closeClient(){document.getElementById('client').classList.remove('open')}
+function setPage(page){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.getElementById('modsPage').style.display=page==='mods'?'flex':'none';document.getElementById('settingsPage').classList.toggle('show',page==='settings');document.getElementById('profilesPage').classList.toggle('show',page==='profiles');if(page==='profiles')renderProfiles()}
+function setCategory(value,button){category=value;filter='All';document.querySelectorAll('.category').forEach(b=>b.classList.remove('active'));button.classList.add('active');document.querySelectorAll('.filter').forEach(b=>b.classList.remove('active'));document.querySelector('.filter').classList.add('active');render()}
+function setFilter(value,button){filter=value;category='All';document.querySelectorAll('.filter').forEach(b=>b.classList.remove('active'));button.classList.add('active');document.querySelectorAll('.category').forEach(b=>b.classList.remove('active'));document.querySelector('.category').classList.add('active');render()}
+
+function render(){
+ var query=document.getElementById('search').value.trim().toLowerCase();
+ var list=modules.filter(m=>(category==='All'||(category==='Favorites'?m.favorite:(category==='Popular'?m.tag==='Popular':(m.cat===category||m.tag===category))))&&(filter==='All'||(filter==='Favorites'?m.favorite:(filter==='New'?m.tag==='New':(m.cat===filter||m.tag===filter))))&&(m.name.toLowerCase().includes(query)||m.desc.toLowerCase().includes(query)));
+ list.sort((a,b)=>(Number(b.favorite)-Number(a.favorite))||(Number(b.on)-Number(a.on))||a.name.localeCompare(b.name));
+ var grid=document.getElementById('grid');grid.innerHTML='';
+ if(!list.length){grid.innerHTML='<div class="empty">Nenhum módulo encontrado.<br><small>Tente outro nome ou categoria.</small></div>';return}
+ list.forEach(m=>{
+  var card=document.createElement('article');card.className='module'+(m.on?' enabled':'');
+  var main=document.createElement('div');main.className='module-main';
+  var top=document.createElement('div');top.className='module-topline';
+  var icon=document.createElement('div');icon.className='module-icon';icon.textContent=m.icon;
+  var state=document.createElement('span');state.className='module-state';state.textContent=m.on?'Ativado':'Desativado';top.append(icon,state);
+  var name=document.createElement('div');name.className='module-name';name.textContent=m.name;
+  var desc=document.createElement('div');desc.className='module-desc';desc.textContent=m.desc;
+  var meta=document.createElement('div');meta.className='module-meta';
+  var tag=document.createElement('span');tag.className='module-tag';tag.textContent=m.cat;meta.append(tag);
+  if(m.tag==='New'||m.tag==='Popular'){var badge=document.createElement('span');badge.className='module-tag';badge.textContent=m.tag==='New'?'Novo':'Popular';meta.append(badge)}
+  main.append(top,name,desc,meta);
+  var actions=document.createElement('div');actions.className='module-actions';
+  var options=document.createElement('button');options.textContent='CONFIGURAR';options.setAttribute('aria-label','Configurar '+m.name);options.onclick=()=>openConfig(m.id);
+  var favorite=document.createElement('button');favorite.className='favorite'+(m.favorite?' active':'');favorite.textContent=m.favorite?'★':'☆';favorite.title=m.favorite?'Remover dos favoritos':'Adicionar aos favoritos';favorite.onclick=()=>{m.favorite=!m.favorite;persist();render()};
+  var gear=document.createElement('button');gear.textContent='⚙';gear.title='Configurar módulo';gear.onclick=()=>openConfig(m.id);
+  actions.append(options,favorite,gear);
+  var toggle=document.createElement('button');toggle.className='toggle'+(m.on?' on':'');toggle.textContent=m.on?'ATIVADO':'ATIVAR';toggle.setAttribute('aria-pressed',String(m.on));
+  toggle.onclick=()=>{m.on=!m.on;persist();syncModule(m);render();toast(m.name+(m.on?' ativado':' desativado'))};
+  card.append(main,actions,toggle);grid.append(card);
+ });
+}
+
+function syncModalTitle(){if(document.body.classList.contains('ingame')){document.title='ELYX Client'+(document.getElementById('modal').classList.contains('show')?' [modal]':'')}}
+function openConfig(id){
+ editing=modules.find(m=>m.id===id);draft=Object.assign({},editing.config);
+ document.getElementById('modalTitle').innerHTML=editing.name.toUpperCase()+' <span>OPTIONS</span>';
+ document.getElementById('modalDescription').textContent=editing.desc;
+ var area=document.getElementById('configControls');area.innerHTML='';
+ definitions[id][5].forEach((name,index)=>{
+  var key='setting'+index,row=document.createElement('div');row.className='config-row';
+  var label=document.createElement('label');label.textContent=name;var input;
+  if(name==='Message'){input=document.createElement('input');input.type='text';input.value=(typeof draft[key] !== 'undefined' ? draft[key] : 'gg');input.oninput=()=>draft[key]=input.value}
+  else if(/level|size|opacity|speed|thickness|gap|intensity|places|duration|degrees|value|limit|amount/i.test(name)){
+   input=document.createElement('input');input.type='range';input.min=0;input.max=100;
+   var defaultValue=50;
+   if(name==='FPS limit'){input.min=30;input.max=300;defaultValue=144}
+   else if(name==='FOV value'){input.min=30;input.max=110;defaultValue=70}
+   else if(name==='Brightness level'){defaultValue=100}
+   input.value=(typeof draft[key] !== 'undefined' ? draft[key] : defaultValue);
+   input.oninput=()=>draft[key]=Number(input.value)
+  }
+  else{input=document.createElement('input');input.type='checkbox';input.checked=(typeof draft[key] !== 'undefined' ? draft[key] : true);input.onchange=()=>draft[key]=input.checked}
+  row.append(label,input);area.append(row);
+ });
+ document.getElementById('modal').classList.add('show');syncModalTitle();
+}
+function saveConfig(){if(!editing)return;editing.config=Object.assign({},draft);persist();syncModule(editing);closeModal();toast('Module settings saved')}
+function closeModal(){document.getElementById('modal').classList.remove('show');editing=null;syncModalTitle()}
+function setScale(value){document.querySelector('.window').style.transform='scale('+(Number(value)/100)+')';localStorage.setItem('elyx_scale',value)}
+function saveGeneral(key,value){localStorage.setItem('elyx_'+key,String(value));document.body.classList.toggle('no-animations',key==='animations'&&!value);toast(value?'Enabled':'Disabled')}
+function setAccent(value){
+ var style=document.getElementById('elyxAccentOverride');
+ if(!style){style=document.createElement('style');style.id='elyxAccentOverride';document.head.appendChild(style)}
+ style.innerHTML='.logo,.brand-icon,.module-icon,.logo-name span,.brand-name span,.tab.active,.category.active,.page-title,.modal h2 span{color:'+value+'}'+
+ '.logo,.brand-icon{border-color:'+value+'}'+
+ '.module:before{background:'+value+'}'+
+ '.module.enabled .module-state{color:'+value+'}'+
+ '.search:focus{border-color:'+value+'}';
+ localStorage.setItem('elyx_accent',value);
+}
+function setSidebarMode(enabled){document.getElementById('client').classList.toggle('sidebar-mode',enabled);localStorage.setItem('elyx_sidebar_mode',String(enabled));toast(enabled?'Compact sidebar enabled':'Standard layout enabled')}
+function resetModules(){modules.forEach(m=>{m.on=false;m.favorite=false;m.config={}});persist();syncAllModules();render();toast('Modules reset')}
+function saveProfile(){var name=prompt('Profile name:');if(!name || !name.trim())return;profiles[name.trim()]=modules.map(m=>({on:m.on,config:m.config}));localStorage.setItem('elyx_profiles',JSON.stringify(profiles));renderProfiles();toast('Profile saved')}
+function renderProfiles(){
+ var area=document.getElementById('profileList');area.innerHTML='';
+ Object.keys(profiles).forEach(name=>{
+  var row=document.createElement('div');row.className='setting';
+  var title=document.createElement('span');title.textContent=name;
+  var actions=document.createElement('div');
+  var load=document.createElement('button');load.textContent='LOAD';
+  load.onclick=()=>{profiles[name].forEach((data,i)=>{if(modules[i]){modules[i].on=data.on;modules[i].config=data.config||{}}});persist();syncAllModules();render();toast('Profile loaded')};
+  var del=document.createElement('button');del.textContent='DELETE';
+  del.onclick=()=>{delete profiles[name];localStorage.setItem('elyx_profiles',JSON.stringify(profiles));renderProfiles()};
+  actions.append(load,del);row.append(title,actions);area.append(row);
+ });
+}
+function about(){document.getElementById('modalTitle').innerHTML='ELYX <span>CLIENT</span>';document.getElementById('modalDescription').textContent='ELYX Client 0.4.0 · Minecraft 1.8.9 · In-game HTML interface.';document.getElementById('configControls').innerHTML='';document.getElementById('modal').classList.add('show');syncModalTitle()}
+document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.getElementById('modal').classList.contains('show'))closeModal();else closeGameScreen()}});
+var sidebarMode=localStorage.getItem('elyx_sidebar_mode')==='true'||localStorage.getItem('yellu_sidebar_mode')==='true';document.getElementById('sidebarModeSetting').checked=sidebarMode;document.getElementById('client').classList.toggle('sidebar-mode',sidebarMode);
+var accent=localStorage.getItem('elyx_accent')||localStorage.getItem('yellu_accent');if(accent){setAccent(accent);var picker=document.querySelector('.setting select[onchange^="setAccent"]');if(picker)picker.value=accent}
+var animations=localStorage.getItem('elyx_animations')||localStorage.getItem('yellu_animations');if(animations==='false'){document.getElementById('animationsSetting').checked=false;document.body.classList.add('no-animations')}
+var savedScale=localStorage.getItem('elyx_scale')||localStorage.getItem('yellu_scale');if(savedScale){var picker=document.querySelector('.setting select[onchange^="setScale"]');if(picker)picker.value=savedScale;setScale(savedScale)}
+if (/[?&]ingame=1(?:&|$)/.test(window.location.search)) {
+  document.body.classList.add('ingame');
+  openClient('mods');
+}
+render();
+if(document.body.classList.contains('ingame'))syncAllModulesFromJava();
+</script>
+</body>
+</html>
