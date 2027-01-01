@@ -25,8 +25,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
 .window-button{width:27px;height:26px;color:#ddd;background:rgba(23,25,27,0.800);border:1px solid rgba(255,255,255,0.208);border-radius:5px;font-size:16px}
 .window-button:hover,.home-bottom button:hover{color:#e8c94b;border-color:#e8c94b;background:rgba(255,255,255,0.094);transform:translateY(-1px)}
 .home-center{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:270px;text-align:center}
-.logo{width:66px;height:66px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;border:2px solid #e8c94b;border-radius:19px 19px 8px 8px;font-size:39px;font-weight:900;color:#e8c94b;background:linear-gradient(145deg,rgba(41,42,39,0.800),rgba(17,17,17,0.533));box-shadow:0 0 28px rgba(232,201,75,0.125);position:relative}
-.logo:after{content:"";position:absolute;top:5px;right:5px;bottom:5px;left:5px;border:1px solid rgba(255,255,255,0.188);border-radius:13px 13px 5px 5px}
+.logo{width:76px;height:76px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;box-shadow:none}.logo img{width:100%;height:100%;object-fit:contain;display:block}
+.logo:after{display:none}
 .logo-name{font-size:13px;font-weight:bold;letter-spacing:3px;margin-bottom:17px}
 .logo-name span{color:#e8c94b}
 .home-buttons{display:flex;flex-direction:column;gap:7px}
@@ -181,7 +181,7 @@ body.ingame #client.sidebar-mode .window{
   <div class="corner-left"><button class="window-button" title="Minimizar" onclick="minimizeClient()">−</button></div>
   <div class="corner-right"><button class="window-button" title="Fechar" onclick="closeGameScreen()">×</button></div>
   <div class="home-center">
-    <div class="logo">E</div>
+    <div class="logo"><img src="elyx-logo.webp" alt="ELYX"></div>
     <div class="logo-name">ELYX <span>CLIENT</span></div>
     <div class="home-buttons">
       <button class="home-button" onclick="clientAction('openSingleplayer')">Singleplayer</button>

@@ -21,8 +21,8 @@ body{margin:0;width:100vw;height:100vh;overflow:hidden;font-family:Arial,Helveti
 .key{padding:6px;background:#222b33cc;border:1px solid #ffffff55}
 #armor{top:35%;right:35px;font-size:23px;letter-spacing:5px}
 .editor-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:17px;z-index:10}
-.logo{width:66px;height:66px;margin:0 auto;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:19px 19px 8px 8px;font-size:39px;font-weight:900;color:var(--accent);background:linear-gradient(145deg,rgba(41,42,39,.8),rgba(17,17,17,.53));box-shadow:0 0 28px #e8c94b20;position:relative}
-.logo:after{content:"";position:absolute;inset:5px;border:1px solid #ffffff30;border-radius:13px 13px 5px 5px}
+.logo{width:76px;height:76px;margin:0 auto;display:flex;align-items:center;justify-content:center;background:transparent;border:0;box-shadow:none}.logo img{width:100%;height:100%;object-fit:contain;display:block}
+.logo:after{display:none}
 .logo-name{font-size:13px;font-weight:bold;letter-spacing:3px;margin-top:-8px}
 .logo-name span{color:var(--accent)}
 .buttons{display:flex;align-items:center;justify-content:center;gap:7px}
@@ -42,7 +42,7 @@ button.done:hover{background:#f4d96c}
 <div class="hud" id="keys" data-name="Keystrokes"><span></span><span class="key">W</span><span></span><span class="key">A</span><span class="key">S</span><span class="key">D</span></div>
 <div class="hud" id="armor" data-name="Armor Status">◆ ◆ ◆ ◆</div>
 <div class="editor-center" id="editorControls">
-  <div class="logo">E</div>
+  <div class="logo"><img src="elyx-logo.webp" alt="ELYX"></div>
   <div class="logo-name">ELYX <span>CLIENT</span></div>
   <div class="buttons">
     <button onclick="resetHUD()">RESET</button>
