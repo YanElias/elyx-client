@@ -5,88 +5,83 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ELYX HUD Editor</title>
 <style>
-:root{--accent:#e8c94b}
-*{box-sizing:border-box}
-body{margin:0;width:100vw;height:100vh;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:white;background:#526d75}
-.game{position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,#263b30),radial-gradient(ellipse at 50% 25%,#91a9a1,transparent 40%),linear-gradient(#526d75,#8ca49a 45%,#4d6846)}
-.game:after{content:"";position:absolute;bottom:0;width:100%;height:42%;background:linear-gradient(150deg,#476c46,#263b30);clip-path:polygon(0 50%,18% 15%,35% 55%,52% 10%,72% 50%,88% 15%,100% 45%,100% 100%,0 100%)}
-.shade{position:absolute;inset:0;background:#090d1033}
-.hud{position:absolute;padding:5px 7px;color:white;font-size:14px;font-weight:bold;text-shadow:1px 1px 2px black;cursor:move;user-select:none;white-space:nowrap}
-.hud.selected{outline:1px solid #4389ff;background:#4389ff22}
-.hud.selected:before{content:attr(data-name);position:absolute;bottom:100%;left:-1px;padding:3px 6px;color:white;background:#4389ff;font-size:10px;font-weight:normal;text-shadow:none}
-#fps{top:25px;left:25px}
-#ping{top:50px;left:25px}
-#cps{bottom:90px;right:35px}
-#keys{bottom:35px;left:35px;display:grid;grid-template-columns:28px 28px 28px;gap:3px;text-align:center}
-.key{padding:6px;background:#222b33cc;border:1px solid #ffffff55}
-#armor{top:35%;right:35px;font-size:23px;letter-spacing:5px}
-.editor-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:17px;z-index:10}
-.logo{width:76px;height:76px;margin:0 auto;display:flex;align-items:center;justify-content:center;background:transparent;border:0;box-shadow:none}.logo img{width:100%;height:100%;object-fit:contain;display:block}
-.logo:after{display:none}
-.logo-name{font-size:13px;font-weight:bold;letter-spacing:3px;margin-top:-8px}
-.logo-name span{color:var(--accent)}
-.buttons{display:flex;align-items:center;justify-content:center;gap:7px}
-button{min-width:75px;height:30px;padding:0 12px;color:#eee;background:#202326d9;border:1px solid #ffffff35;border-radius:5px;font-size:9px;font-weight:bold;letter-spacing:1.5px;cursor:pointer;transition:.15s}
-button:hover{color:var(--accent);border-color:var(--accent);background:#ffffff15}
-button.done{color:#171717;background:var(--accent);border-color:var(--accent)}
-button.done:hover{background:#f4d96c}
-.handle{position:absolute;width:7px;height:7px;background:white;border:1px solid #4389ff}
-.tl{top:-4px;left:-4px}.tr{top:-4px;right:-4px}.bl{bottom:-4px;left:-4px}.br{bottom:-4px;right:-4px}
+:root{--gold:#e8c94b;--bg:#111316;--panel:rgba(17,19,22,.94);--muted:#92979e;--line:rgba(255,255,255,.1)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Inter,Arial,sans-serif;color:#f4f4f4;background:#26313a}
+.scene{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,#788b8b 0,#43575b 45%,#1b292b 100%);overflow:hidden}
+.hill{position:absolute;bottom:-8%;left:-5%;width:110%;height:42%;background:linear-gradient(145deg,#536c4b,#263c32);clip-path:polygon(0 38%,14% 8%,29% 43%,47% 4%,66% 42%,83% 12%,100% 38%,100% 100%,0 100%)}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.18),transparent 45%,rgba(0,0,0,.12))}
+#hudCanvas{position:absolute;inset:0;pointer-events:none}
+.hud-item{position:absolute;min-width:64px;min-height:26px;padding:6px 9px;color:#fff;font-size:13px;font-weight:700;text-shadow:1px 1px 2px #000;white-space:nowrap;pointer-events:auto;cursor:grab;user-select:none;border:1px solid transparent;border-radius:4px;background:rgba(0,0,0,.12)}
+.hud-item.selected{border:1px solid var(--gold);background:rgba(232,201,75,.13);box-shadow:0 0 0 1px rgba(232,201,75,.16)}
+.hud-item.locked{cursor:not-allowed;opacity:.72}
+.hud-item .tag{position:absolute;left:-1px;bottom:calc(100% + 5px);padding:4px 7px;border-radius:4px;background:var(--gold);color:#171717;font-size:9px;letter-spacing:.7px;text-shadow:none}
+.grip{position:absolute;right:-5px;bottom:-5px;width:11px;height:11px;border-radius:2px;background:var(--gold);border:2px solid #17191c;cursor:nwse-resize;display:none}
+.selected .grip{display:block}
+.sidebar{position:absolute;z-index:5;left:18px;top:18px;bottom:18px;width:272px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:13px;box-shadow:0 16px 50px #0005;overflow:hidden}
+.brand{padding:17px 17px 13px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:11px}
+.brand img{width:36px;height:36px;object-fit:contain}.brand strong{font-size:12px;letter-spacing:2px}.brand strong span{color:var(--gold)}.brand small{display:block;margin-top:4px;color:var(--muted);font-size:9px;letter-spacing:1.5px}
+.tools{padding:12px 14px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;border-bottom:1px solid var(--line)}
+.tool{height:34px;min-width:0;padding:0;border:1px solid var(--line);border-radius:7px;background:#ffffff09;color:#eee;font-size:11px;letter-spacing:0}
+.tool:hover,.tool.active{border-color:var(--gold);color:var(--gold);background:#e8c94b12}
+.selection{padding:12px 15px;border-bottom:1px solid var(--line)}
+.label{color:var(--muted);font-size:9px;letter-spacing:1.4px;text-transform:uppercase}
+.selected-name{margin-top:5px;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scale-row{display:flex;align-items:center;gap:9px;margin-top:12px}.scale-row input{flex:1;accent-color:var(--gold)}.scale-value{width:38px;text-align:right;color:var(--gold);font-size:11px;font-variant-numeric:tabular-nums}
+.module-head{padding:12px 15px 7px;display:flex;justify-content:space-between;align-items:center}.module-count{font-size:10px;color:var(--muted)}
+.modules{overflow:auto;padding:0 9px 10px;flex:1}.module{display:flex;align-items:center;gap:9px;width:100%;padding:9px 8px;margin:2px 0;text-align:left;border:1px solid transparent;border-radius:7px;background:transparent;color:#d9dce0;font-size:11px;letter-spacing:0;min-width:0;height:auto}.module:hover{background:#ffffff0a}.module.active{border-color:#e8c94b55;background:#e8c94b12;color:var(--gold)}.dot{width:7px;height:7px;border-radius:50%;background:#555;flex:none}.module.on .dot{background:var(--gold);box-shadow:0 0 8px #e8c94b88}.module-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.module-state{font-size:8px;color:var(--muted);letter-spacing:.8px}
+.footer{padding:12px 14px;border-top:1px solid var(--line);display:flex;gap:8px}.footer button{flex:1;height:35px;border-radius:7px;font-size:9px;letter-spacing:1px}.secondary{background:#ffffff0a;border:1px solid var(--line);color:#ddd}.done{background:var(--gold);border:1px solid var(--gold);color:#171717}.done:hover{background:#f3d96a}
+.hint{position:absolute;right:20px;bottom:18px;color:#ffffffaa;font-size:10px;text-shadow:0 1px 4px #000}
+.empty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff9;text-align:center;font-size:12px;pointer-events:none}
+.toast{position:absolute;z-index:10;left:50%;top:18px;transform:translateX(-50%);padding:9px 14px;border-radius:7px;background:#151719ed;border:1px solid #e8c94b66;color:var(--gold);font-size:11px;opacity:0;transition:opacity .18s;pointer-events:none}.toast.show{opacity:1}
+@media(max-width:650px){.sidebar{width:235px;left:8px;top:8px;bottom:8px}.hint{display:none}}
 </style>
 </head>
 <body>
-<div class="game"></div><div class="shade"></div>
-<div class="hud selected" id="fps" data-name="FPS">FPS: 144<i class="handle tl"></i><i class="handle tr"></i><i class="handle bl"></i><i class="handle br"></i></div>
-<div class="hud" id="ping" data-name="Ping">42 ms</div>
-<div class="hud" id="cps" data-name="CPS">CPS 0 : 0</div>
-<div class="hud" id="keys" data-name="Keystrokes"><span></span><span class="key">W</span><span></span><span class="key">A</span><span class="key">S</span><span class="key">D</span></div>
-<div class="hud" id="armor" data-name="Armor Status">◆ ◆ ◆ ◆</div>
-<div class="editor-center" id="editorControls">
-  <div class="logo"><img src="elyx-logo.png" alt="ELYX"></div>
-  <div class="logo-name">ELYX <span>CLIENT</span></div>
-  <div class="buttons">
-    <button onclick="resetHUD()">RESET</button>
-    <button class="done" onclick="finish()">DONE</button>
-    <button onclick="toggleLock()" id="lockButton">LOCK</button>
-  </div>
-</div>
+<div class="scene"><div class="hill"></div></div><div class="shade"></div>
+<div id="hudCanvas"></div>
+<aside class="sidebar">
+ <div class="brand"><img src="elyx-logo.png" onerror="this.style.display='none'" alt="ELYX"><div><strong>ELYX <span>CLIENT</span></strong><small>HUD EDITOR</small></div></div>
+ <div class="tools">
+  <button class="tool" title="Diminuir" onclick="changeScale(-.05)">−</button>
+  <button class="tool" title="Aumentar" onclick="changeScale(.05)">+</button>
+  <button class="tool" title="Tamanho original" onclick="setScale(1)">1:1</button>
+  <button class="tool" id="lockTool" title="Bloquear posição" onclick="toggleLock()">LOCK</button>
+ </div>
+ <div class="selection"><div class="label">Módulo selecionado</div><div class="selected-name" id="selectedName">Nenhum módulo selecionado</div>
+  <div class="scale-row"><span class="label">ESCALA</span><input id="scale" type="range" min=".25" max="3" step=".05" value="1" oninput="scaleInput(this.value)"><span class="scale-value" id="scaleValue">100%</span></div>
+ </div>
+ <div class="module-head"><span class="label">Módulos do HUD</span><span class="module-count" id="moduleCount">0</span></div>
+ <div class="modules" id="moduleList"><div class="empty">Carregando módulos...</div></div>
+ <div class="footer"><button class="secondary" onclick="resetAll()">RESET</button><button class="done" onclick="finish()">DONE</button></div>
+</aside>
+<div class="hint">ARRASTE PARA MOVER · PUXE O CANTO PARA REDIMENSIONAR</div><div class="toast" id="toast"></div>
 <script>
-let selected=document.getElementById("fps");
-let locked=false;
-function selectHUD(el){selected.classList.remove("selected");selected=el;selected.classList.add("selected")}
-document.querySelectorAll(".hud").forEach(el=>{
-  el.addEventListener("pointerdown",e=>{
-    if(locked)return;
-    selectHUD(el);
-    const resize=e.target.classList.contains("handle");
-    const startX=e.clientX,startY=e.clientY,rect=el.getBoundingClientRect();
-    const startW=rect.width,startH=rect.height,startL=el.offsetLeft,startT=el.offsetTop;
-    el.setPointerCapture(e.pointerId);
-    function move(ev){
-      if(resize){
-        el.style.width=Math.max(20,startW+ev.clientX-startX)+"px";
-        el.style.height=Math.max(15,startH+ev.clientY-startY)+"px";
-      }else{
-        el.style.left=Math.max(0,startL+ev.clientX-startX)+"px";
-        el.style.top=Math.max(0,startT+ev.clientY-startY)+"px";
-        el.style.right="auto";el.style.bottom="auto";
-      }
-    }
-    function stop(){el.removeEventListener("pointermove",move);el.removeEventListener("pointerup",stop)}
-    el.addEventListener("pointermove",move);el.addEventListener("pointerup",stop);
-  });
-});
-function toggleLock(){locked=!locked;document.getElementById("lockButton").textContent=locked?"UNLOCK":"LOCK"}
-function resetHUD(){location.reload()}
-function finish(){
-  selected.classList.remove("selected");
-  document.querySelectorAll(".hud").forEach(el=>{
-    el.style.outline="none";el.style.background="transparent";
-    el.querySelectorAll(".handle").forEach(handle=>handle.style.display="none");
-    el.removeAttribute("data-name");
-  });
-  document.getElementById("editorControls").style.display="none";
-}
+(function(){
+'use strict';
+var modules={},selectedId=null,locked=false,viewport={width:1,height:1},saveTimer=null,toastTimer=null;
+var labels={'fps':'FPS','ping':'Ping','cps':'CPS','keystrokes':'Keystrokes','armor-status':'Armor Status','block-info':'Block Info','boss-bar':'Boss Bar','chat':'Chat','chat-time':'Chat Time','clock':'Clock','combo-counter':'Combo Counter','compass':'Compass','coordinates':'Coordinates','crosshair':'Crosshair','direction':'Direction','item-counter':'Item Counter','item-durability':'Item Durability','memory':'Memory','playtime':'Playtime','potion-effects':'Potion Effects','scoreboard':'Scoreboard','server-info':'Server Info','stopwatch':'Stopwatch','tab-list':'Tab List'};
+var samples={'fps':'FPS: 144','ping':'42 ms','cps':'CPS 0 : 0','keystrokes':'W  A  S  D','armor-status':'◆  ◆  ◆  ◆','block-info':'Stone','boss-bar':'BOSS  ▰ ▰ ▰','chat':'Chat · Hello!','chat-time':'12:34:56','clock':'12:34:56','combo-counter':'COMBO  0','compass':'N  ·  0°','coordinates':'X 120  Y 64  Z -30','crosshair':'＋','direction':'NORTH','item-counter':'64  Stone','item-durability':'Diamond Pickaxe  100%','memory':'MEMORY  42%','playtime':'00:12:34','potion-effects':'Speed  0:30','scoreboard':'SCOREBOARD','server-info':'◉ play.server.net','stopwatch':'00:00:00','tab-list':'PLAYERS  1'};
+function label(id){return labels[id]||id.replace(/[-_]/g,' ').replace(/\b\w/g,function(c){return c.toUpperCase()})}
+function pxX(v){return v*window.innerWidth/viewport.width}function pxY(v){return v*window.innerHeight/viewport.height}
+function mcX(v){return v*viewport.width/window.innerWidth}function mcY(v){return v*viewport.height/window.innerHeight}
+function notify(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('show')},1600)}
+function bridge(data,ok,fail){if(typeof window.cefQuery!=='function'){if(fail)fail('Ponte Java indisponível');return}window.cefQuery({request:JSON.stringify(data),persistent:false,onSuccess:ok||function(){},onFailure:function(code,message){notify('Falha ao salvar: '+message);if(fail)fail(message)}})}
+function save(m){if(!m)return;bridge({action:'module',id:m.id,enabled:m.enabled,config:m.config||{},x:m.x,y:m.y,scale:m.scale,visible:m.visible,locked:m.locked})}
+function scheduleSave(m){clearTimeout(saveTimer);saveTimer=setTimeout(function(){save(m)},140)}
+function renderItem(m){var el=document.createElement('div');el.className='hud-item'+(m.locked?' locked':'');el.dataset.id=m.id;el.style.left=pxX(m.x)+'px';el.style.top=pxY(m.y)+'px';el.style.transform='scale('+m.scale+')';el.style.transformOrigin='top left';el.textContent=samples[m.id]||label(m.id);var grip=document.createElement('i');grip.className='grip';el.appendChild(grip);el.addEventListener('pointerdown',function(e){if(e.button!==0)return;select(m.id);if(m.locked||locked)return;e.preventDefault();var resize=e.target===grip,startX=e.clientX,startY=e.clientY,startL=m.x,startT=m.y,startScale=m.scale;el.setPointerCapture(e.pointerId);function move(ev){if(resize){var delta=((ev.clientX-startX)+(ev.clientY-startY))*.5/Math.max(1,Math.min(window.innerWidth/viewport.width,window.innerHeight/viewport.height));m.scale=Math.max(.25,Math.min(3,startScale+delta*.012));updateScaleUI();el.style.transform='scale('+m.scale+')'}else{m.x=Math.max(0,mcX(startL*window.innerWidth/viewport.width+ev.clientX-startX));m.y=Math.max(0,mcY(startT*window.innerHeight/viewport.height+ev.clientY-startY));el.style.left=pxX(m.x)+'px';el.style.top=pxY(m.y)+'px'}scheduleSave(m)}function stop(){el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',stop);el.removeEventListener('pointercancel',stop);save(m)}el.addEventListener('pointermove',move);el.addEventListener('pointerup',stop);el.addEventListener('pointercancel',stop)});return el}
+function render(){var canvas=document.getElementById('hudCanvas'),list=document.getElementById('moduleList');canvas.innerHTML='';list.innerHTML='';var ids=Object.keys(modules).filter(function(id){return modules[id].enabled});document.getElementById('moduleCount').textContent=ids.length+' ativos';if(!ids.length){list.innerHTML='<div class="empty">Ative módulos na ClickGUI<br>para editá-los aqui.</div>'}ids.forEach(function(id){var m=modules[id];m.id=id;var item=renderItem(m);canvas.appendChild(item);var b=document.createElement('button');b.className='module'+(m.enabled?' on':'')+(id===selectedId?' active':'');b.innerHTML='<i class="dot"></i><span class="module-name"></span><span class="module-state">'+(m.visible?'VISÍVEL':'OCULTO')+'</span>';b.querySelector('.module-name').textContent=label(id);b.onclick=function(){select(id)};list.appendChild(b)});if(selectedId&&!modules[selectedId])selectedId=null;updateSelection()}
+function select(id){selectedId=id;document.querySelectorAll('.hud-item').forEach(function(el){el.classList.toggle('selected',el.dataset.id===id)});document.querySelectorAll('.module').forEach(function(el){el.classList.toggle('active',el.querySelector('.module-name').textContent===label(id))});updateSelection()}
+function updateSelection(){var m=modules[selectedId];document.getElementById('selectedName').textContent=m?label(selectedId):'Nenhum módulo selecionado';document.getElementById('scale').disabled=!m;document.getElementById('scale').value=m?m.scale:1;updateScaleUI();document.getElementById('lockTool').textContent=(locked||(m&&m.locked))?'UNLOCK':'LOCK'}
+function updateScaleUI(){var m=modules[selectedId];document.getElementById('scaleValue').textContent=Math.round((m?m.scale:1)*100)+'%';document.getElementById('scale').value=m?m.scale:1}
+function changeScale(d){var m=modules[selectedId];if(!m||locked||m.locked)return;m.scale=Math.max(.25,Math.min(3,m.scale+d));var el=document.querySelector('.hud-item[data-id="'+selectedId+'"]');if(el)el.style.transform='scale('+m.scale+')';updateScaleUI();scheduleSave(m)}
+function setScale(v){var m=modules[selectedId];if(!m||locked||m.locked)return;m.scale=Number(v);var el=document.querySelector('.hud-item[data-id="'+selectedId+'"]');if(el)el.style.transform='scale('+m.scale+')';updateScaleUI();save(m)}
+function scaleInput(v){var m=modules[selectedId];if(!m||locked||m.locked)return;m.scale=Number(v);var el=document.querySelector('.hud-item[data-id="'+selectedId+'"]');if(el)el.style.transform='scale('+m.scale+')';updateScaleUI();scheduleSave(m)}
+function toggleLock(){var m=modules[selectedId];locked=!locked;if(m){m.locked=locked;save(m)}updateSelection();notify(locked?'Movimentação bloqueada':'Movimentação liberada')}
+function resetAll(){if(!confirm('Restaurar as posições e escalas padrão de todos os módulos?'))return;bridge({action:'resetHudLayout'},function(){Object.keys(modules).forEach(function(id){modules[id].x=-1;modules[id].y=-1;modules[id].scale=1;modules[id].locked=false});notify('Layout restaurado');loadModules()},function(){})}
+function finish(){bridge({action:'openClickGui'},function(){},function(){})}
+function loadModules(){bridge({action:'getModules'},function(response){try{var data=JSON.parse(response);viewport.width=data._viewportWidth||window.innerWidth;viewport.height=data._viewportHeight||window.innerHeight;delete data._viewportWidth;delete data._viewportHeight;modules=data;Object.keys(modules).forEach(function(id){var m=modules[id];if(m.x<0||m.y<0){m.x=24;m.y=24}m.scale=m.scale||1});render()}catch(e){notify('Não foi possível ler os módulos')}} ,function(){document.getElementById('moduleList').innerHTML='<div class="empty">Não foi possível conectar ao Minecraft.</div>'})}
+window.addEventListener('resize',render);loadModules();
+})();
 </script>
 </body>
 </html>
