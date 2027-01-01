@@ -275,6 +275,7 @@ public final class ElyxBrowserManager {
                 File bundle = findBundle(gameDir);
                 validateWindowsBundle(bundle);
                 prepareWindowsNativeEnvironment(bundle);
+                extractInterface(browserDir, "index.html");
                 File interfaceFile = extractInterface(browserDir, "clickgui.html");
                 moduleDir = extractModulePages(browserDir);
                 String url = interfaceFile.toURI().toString() + "?ingame=1";
