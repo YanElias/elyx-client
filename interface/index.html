@@ -181,7 +181,7 @@ body.ingame #client.sidebar-mode .window{
   <div class="corner-left"><button class="window-button" title="Minimizar" onclick="minimizeClient()">−</button></div>
   <div class="corner-right"><button class="window-button" title="Fechar" onclick="closeGameScreen()">×</button></div>
   <div class="home-center">
-    <div class="logo"><img src="elyx-logo.webp" alt="ELYX"></div>
+    <div class="logo"><img src="elyx-logo.png" alt="ELYX"></div>
     <div class="logo-name">ELYX <span>CLIENT</span></div>
     <div class="home-buttons">
       <button class="home-button" onclick="clientAction('openSingleplayer')">Singleplayer</button>
@@ -189,7 +189,7 @@ body.ingame #client.sidebar-mode .window{
     </div>
   </div>
   <div class="home-bottom">
-    <button title="ELYX Client" onclick="openClient('mods')"><img src="elyx-logo.webp" alt="ELYX"></button>
+    <button title="ELYX Client" onclick="openClient('mods')"><img src="elyx-logo.png" alt="ELYX"></button>
     <button title="Configurações" onclick="openClient('settings')">⚙</button>
     <button title="Sobre" onclick="about()">ⓘ</button>
   </div>
@@ -197,7 +197,7 @@ body.ingame #client.sidebar-mode .window{
   <div class="home-credit">ELYX COMMUNITY</div>
 </section>
 
-<div id="minimized" onclick="restoreClient()" title="Restaurar"><img src="elyx-logo.webp" alt="ELYX"></div>
+<div id="minimized" onclick="restoreClient()" title="Restaurar"><img src="elyx-logo.png" alt="ELYX"></div>
 
 <script>
 function clientAction(action) {
@@ -207,7 +207,10 @@ function clientAction(action) {
     onFailure: function(code, message){ console.error('ELYX action failed:', message); }
   });
 }
-function openClient() { window.location.href = 'clickgui.html'; }
+function openClient(page) {
+  page = page || 'mods';
+  window.location.href = 'clickgui.html?page=' + encodeURIComponent(page);
+}
 function minimizeClient() {
   document.getElementById('home').style.display = 'none';
   document.getElementById('minimized').classList.add('visible');

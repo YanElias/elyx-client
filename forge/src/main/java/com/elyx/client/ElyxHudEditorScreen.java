@@ -21,6 +21,9 @@ public final class ElyxHudEditorScreen extends GuiScreen {
     private final boolean returnToInterface;
     private boolean dragging;
     private boolean locked;
+    private boolean returnScheduled;
+    private boolean resizing;
+    private int resizeCorner;
     private String selectedModule;
     private int scrollOffset;
     private double dragOffsetX;
@@ -36,6 +39,7 @@ public final class ElyxHudEditorScreen extends GuiScreen {
 
     @Override
     public void initGui() {
+        super.initGui();
         previousOverlayVisibility = modules.areOverlaysVisible();
         modules.setOverlaysVisible(true);
     }
@@ -51,10 +55,14 @@ public final class ElyxHudEditorScreen extends GuiScreen {
         drawRect(12, 44, 35, 60, 0xFF34373B);
         drawRect(41, 44, 64, 60, 0xFF34373B);
         drawRect(70, 44, 92, 60, 0xFF34373B);
+        drawRect(94, 44, 116, 60, 0xFF34373B);
+        drawRect(118, 44, 140, 60, 0xFF34373B);
         drawRect(SIDEBAR_WIDTH - 68, 44, SIDEBAR_WIDTH - 8, 60, 0xFF34373B);
         drawString(fontRendererObj, "-", 21, 48, 0xFFFFFFFF);
         drawString(fontRendererObj, "+", 49, 48, 0xFFFFFFFF);
         drawString(fontRendererObj, "R", 76, 48, 0xFFFFFFFF);
+        drawString(fontRendererObj, "1:1", 99, 48, 0xFFFFFFFF);
+        drawString(fontRendererObj, "V", 125, 48, 0xFFFFFFFF);
         drawString(fontRendererObj, locked ? "UNLOCK" : "LOCK",
             SIDEBAR_WIDTH - 72, 48, locked ? 0xFFFF8585 : 0xFFFFFFFF);
         if (selectedModule != null) {
@@ -89,6 +97,10 @@ public final class ElyxHudEditorScreen extends GuiScreen {
             drawRect(x, y + h - 1, x + w, y + h, 0xFFFFE477);
             drawRect(x, y, x + 1, y + h, 0xFFFFE477);
             drawRect(x + w - 1, y, x + w, y + h, 0xFFFFE477);
+            drawRect(x - 3, y - 3, x + 3, y + 3, 0xFFFFFFFF);
+            drawRect(x + w - 3, y - 3, x + w + 3, y + 3, 0xFFFFFFFF);
+            drawRect(x - 3, y + h - 3, x + 3, y + h + 3, 0xFFFFFFFF);
+            drawRect(x + w - 3, y + h - 3, x + w + 3, y + h + 3, 0xFFFFFFFF);
         }
 
         drawString(fontRendererObj, "F7: editor  |  ESC: close", 12, height - 18, 0xFFAAAAAA);
@@ -105,8 +117,33 @@ public final class ElyxHudEditorScreen extends GuiScreen {
             if (mouseY >= 44 && mouseY < 61) {
                 if (mouseX >= SIDEBAR_WIDTH - 68) {
                     locked = !locked;
+                    if (selectedModule != null) {
+                        try {
+                            modules.setModuleLocked(selectedModule, locked);
+                        } catch (IOException error) {
+                            LOG.error("[ELYX-Modules] Could not save lock state", error);
+                        }
+                    }
                 } else if (mouseX >= 70 && mouseX < 93) {
                     modules.resetModulePositions();
+                } else if (mouseX >= 94 && mouseX < 117) {
+                    if (selectedModule != null && !locked) {
+                        try {
+                            modules.resetModuleScale(selectedModule);
+                        } catch (IOException error) {
+                            LOG.error("[ELYX-Modules] Could not reset module scale", error);
+                        }
+                    }
+                } else if (mouseX >= 118 && mouseX < 141) {
+                    if (selectedModule != null) {
+                        try {
+                            modules.setModuleVisible(selectedModule,
+                                !modules.isModuleVisible(selectedModule));
+                            modules.saveChanges();
+                        } catch (IOException error) {
+                            LOG.error("[ELYX-Modules] Could not save visibility", error);
+                        }
+                    }
                 } else if (selectedModule != null
                         && (mouseX < 38 || mouseX >= 41 && mouseX < 65)) {
                     if (locked) {
@@ -131,6 +168,20 @@ public final class ElyxHudEditorScreen extends GuiScreen {
         }
         String hit = modules.findModuleAt(mouseX, mouseY);
         if (hit != null) {
+            selectedModule = hit;
+            if (!modules.isModuleLocked(hit)) {
+                int x = (int) modules.getModuleX(hit);
+                int y = (int) modules.getModuleY(hit);
+                double scale = modules.getModuleScale(hit);
+                int w = (int) (240.0D * scale);
+                int h = (int) (120.0D * scale);
+                if (mouseX >= x + w - 8 && mouseX <= x + w + 8
+                        && mouseY >= y + h - 8 && mouseY <= y + h + 8) {
+                    resizeCorner = 3;
+                    resizing = true;
+                    return;
+                }
+            }
             if (locked) {
                 selectedModule = hit;
                 return;
@@ -145,6 +196,15 @@ public final class ElyxHudEditorScreen extends GuiScreen {
     @Override
     protected void mouseClickMove(int mouseX, int mouseY, int clickedMouseButton,
             long timeSinceLastClick) {
+        if (resizing && selectedModule != null) {
+            int x = (int) modules.getModuleX(selectedModule);
+            int y = (int) modules.getModuleY(selectedModule);
+            double widthScale = (mouseX - x) / 240.0D;
+            double heightScale = (mouseY - y) / 120.0D;
+            modules.updateModuleScale(selectedModule,
+                Math.max(widthScale, heightScale));
+            return;
+        }
         if (dragging && selectedModule != null) {
             modules.updateModulePosition(selectedModule, mouseX - dragOffsetX, mouseY - dragOffsetY);
         }
@@ -152,8 +212,9 @@ public final class ElyxHudEditorScreen extends GuiScreen {
 
     @Override
     protected void mouseReleased(int mouseX, int mouseY, int state) {
-        if (dragging) {
+        if (dragging || resizing) {
             dragging = false;
+            resizing = false;
             try {
                 modules.saveChanges();
             } catch (IOException error) {
@@ -195,9 +256,16 @@ public final class ElyxHudEditorScreen extends GuiScreen {
         } catch (IOException error) {
             LOG.error("[ELYX-Modules] Could not save HUD editor state", error);
         }
-        if (returnToInterface && mc != null) {
-            mc.displayGuiScreen(new ElyxBrowserScreen());
+        if (returnToInterface && mc != null && !returnScheduled) {
+            returnScheduled = true;
+            mc.addScheduledTask(new Runnable() {
+                @Override
+                public void run() {
+                    mc.displayGuiScreen(new ElyxBrowserScreen());
+                }
+            });
         }
+        super.onGuiClosed();
     }
 
     @Override

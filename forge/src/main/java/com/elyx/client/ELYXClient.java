@@ -49,10 +49,13 @@ public class ELYXClient {
             if (image == null) return;
             int width = image.getWidth();
             int height = image.getHeight();
+            int[] argbPixels = new int[width * height];
+            image.getRGB(0, 0, width, height, argbPixels, 0, width);
             ByteBuffer pixels = BufferUtils.createByteBuffer(width * height * 4);
             for (int y = height - 1; y >= 0; y--) {
+                int rowOffset = y * width;
                 for (int x = 0; x < width; x++) {
-                    int argb = image.getRGB(x, y);
+                    int argb = argbPixels[rowOffset + x];
                     pixels.put((byte) ((argb >> 16) & 0xFF));
                     pixels.put((byte) ((argb >> 8) & 0xFF));
                     pixels.put((byte) (argb & 0xFF));

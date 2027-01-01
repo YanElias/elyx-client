@@ -8,6 +8,9 @@ import java.lang.reflect.Field;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -65,12 +68,12 @@ public final class ElyxBrowserManager {
         "hud/chat-time.html", "hud/chat.html", "hud/clock.html", "hud/compass.html",
         "hud/coordinates-hud.html", "hud/coordinates.html", "hud/cps.html",
         "hud/direction-hud.html", "hud/direction.html", "hud/fps.html",
-        "hud/item-counter.html", "hud/item-durability.html", "hud/keystrokes-hud.html",
+        "hud/item-counter.html", "hud/item-durability.html",
         "hud/keystrokes.html", "hud/memory.html", "hud/ping.html",
         "hud/player-effects.html", "hud/playtime.html", "hud/potion-effects.html",
         "hud/potion-hud.html", "hud/scoreboard.html", "hud/server-info.html",
         "hud/stopwatch.html", "hud/tab-editor.html", "hud/tab-list.html",
-        "pvp/combo-counter.html", "pvp/cps-display.html", "pvp/hit-counter.html",
+        "pvp/combo-counter.html", "pvp/hit-counter.html",
         "pvp/pvp-info.html", "pvp/reach-display.html", "pvp/session-stats.html",
         "pvp/target-hud.html",
         "utility/auto-gg.html", "utility/fps-limiter.html", "utility/low-graphics.html",
@@ -83,6 +86,29 @@ public final class ElyxBrowserManager {
         "visual/saturation.html", "visual/time-changer.html", "visual/weather.html",
         "visual/zoom.html"
     };
+    private static final String[] INTERFACE_ASSETS = {
+        "index.html",
+        "clickgui.html",
+        "hud-editor.html",
+        "elyx-logo.png",
+        "icon.png"
+    };
+    private static final String[] MODULE_IDS;
+    private static final Map<String, String> MODULE_PATHS_BY_ID;
+
+    static {
+        String[] ids = new String[MODULE_PAGE_PATHS.length];
+        Map<String, String> paths = new LinkedHashMap<String, String>();
+        for (int i = 0; i < MODULE_PAGE_PATHS.length; i++) {
+            String relativePath = MODULE_PAGE_PATHS[i];
+            String filename = relativePath.substring(relativePath.lastIndexOf('/') + 1);
+            String id = filename.substring(0, filename.length() - ".html".length());
+            ids[i] = id;
+            paths.put(id, relativePath);
+        }
+        MODULE_IDS = ids;
+        MODULE_PATHS_BY_ID = Collections.unmodifiableMap(paths);
+    }
 
     private static final ElyxBrowserManager INSTANCE = new ElyxBrowserManager();
 
@@ -150,6 +176,8 @@ public final class ElyxBrowserManager {
     private ElyxOsrBrowser browser;
     private File browserDir;
     private File moduleDir;
+    private String loadedPage;
+    private boolean loadedIngame;
     private boolean started;
     private String startupError;
 
@@ -174,6 +202,40 @@ public final class ElyxBrowserManager {
         }
     }
 
+    public void loadInterface(String pageName, boolean ingame) throws IOException {
+        if (pageName == null || !isInterfacePage(pageName)) {
+            throw new IOException("Unknown ELYX interface page: " + pageName);
+        }
+        synchronized (lock) {
+            if (browser == null) {
+                throw new IOException("ELYX browser is not started");
+            }
+            if (browserDir == null) {
+                throw new IOException("ELYX browser directory is unavailable");
+            }
+            if (pageName.equals(loadedPage) && ingame == loadedIngame) {
+                return;
+            }
+            File interfaceFile = new File(new File(browserDir, "interface"), pageName);
+            if (!interfaceFile.isFile()) {
+                extractInterfaceAssets(browserDir);
+            }
+            loadedPage = pageName;
+            loadedIngame = ingame;
+            browser.loadURL(interfaceFile.toURI().toString()
+                + (ingame ? "?ingame=1" : ""));
+        }
+    }
+
+    private static boolean isInterfacePage(String pageName) {
+        for (String asset : INTERFACE_ASSETS) {
+            if (asset.equals(pageName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public CefClient getClient() {
         synchronized (lock) {
             return client;
@@ -181,27 +243,15 @@ public final class ElyxBrowserManager {
     }
 
     public File getModulePage(String moduleId) {
-        if (moduleDir == null || moduleId == null) {
+        String relativePath = moduleId == null ? null : MODULE_PATHS_BY_ID.get(moduleId);
+        if (moduleDir == null || relativePath == null) {
             return null;
         }
-        for (String relativePath : MODULE_PAGE_PATHS) {
-            String filename = relativePath.substring(relativePath.lastIndexOf('/') + 1);
-            String id = filename.substring(0, filename.length() - ".html".length());
-            if (id.equals(moduleId)) {
-                return new File(moduleDir, relativePath);
-            }
-        }
-        return null;
+        return new File(moduleDir, relativePath);
     }
 
     public String[] getModuleIds() {
-        String[] ids = new String[MODULE_PAGE_PATHS.length];
-        for (int i = 0; i < MODULE_PAGE_PATHS.length; i++) {
-            String filename = MODULE_PAGE_PATHS[i];
-            filename = filename.substring(filename.lastIndexOf('/') + 1);
-            ids[i] = filename.substring(0, filename.length() - ".html".length());
-        }
-        return ids;
+        return MODULE_IDS;
     }
 
     public void setJsBridgeHandler(JsBridgeHandler handler) {
@@ -255,8 +305,16 @@ public final class ElyxBrowserManager {
     }
 
     public ElyxOsrBrowser ensureStarted(Minecraft mc, int width, int height) throws Exception {
+        return ensureStarted(mc, width, height, "clickgui.html", true);
+    }
+
+    public ElyxOsrBrowser ensureStarted(Minecraft mc, int width, int height,
+            String pageName, boolean ingame) throws Exception {
         synchronized (lock) {
             if (browser != null) {
+                if (pageName != null) {
+                    loadInterface(pageName, ingame);
+                }
                 return browser;
             }
             if (startupError != null) {
@@ -272,13 +330,20 @@ public final class ElyxBrowserManager {
                     throw new IOException("Could not create browser directory: " + browserDir);
                 }
 
+                String initialPage = pageName == null ? "clickgui.html" : pageName;
+                if (!isInterfacePage(initialPage)) {
+                    throw new IOException("Unknown ELYX interface page: " + initialPage);
+                }
                 File bundle = findBundle(gameDir);
                 validateWindowsBundle(bundle);
                 prepareWindowsNativeEnvironment(bundle);
-                extractInterface(browserDir, "index.html");
-                File interfaceFile = extractInterface(browserDir, "clickgui.html");
+                extractInterfaceAssets(browserDir);
+                File interfaceFile = new File(new File(browserDir, "interface"), initialPage);
                 moduleDir = extractModulePages(browserDir);
-                String url = interfaceFile.toURI().toString() + "?ingame=1";
+                loadedPage = initialPage;
+                loadedIngame = ingame;
+                String url = interfaceFile.toURI().toString()
+                    + (ingame ? "?ingame=1" : "");
 
                 LOG.info(TAG + "Starting JCEF (bundle=" + bundle + ", page=" + url + ")");
                 System.out.println(TAG + "Starting JCEF (bundle=" + bundle + ", page=" + url + ")");
@@ -360,8 +425,10 @@ public final class ElyxBrowserManager {
             @Override
             public void onLoadEnd(CefBrowser cefBrowser, CefFrame frame, int httpStatusCode) {
                 if (cefBrowser == browser && frame != null && frame.isMain()) {
+                    String loadedUrl = frame.getURL();
+                    updateLoadedLocation(loadedUrl);
                     LOG.info(TAG + "Page load finished: status=" + httpStatusCode
-                        + " url=" + frame.getURL());
+                        + " url=" + loadedUrl);
                 }
             }
 
@@ -591,11 +658,57 @@ public final class ElyxBrowserManager {
         return canonical;
     }
 
-    private static File extractInterface(File browserDir, String pageName) throws IOException {
-        String resource = "/assets/elyx/html/" + pageName;
+    private void updateLoadedLocation(String url) {
+        if (url == null) {
+            return;
+        }
+        int queryIndex = url.indexOf('?');
+        String withoutQuery = queryIndex >= 0 ? url.substring(0, queryIndex) : url;
+        String query = queryIndex >= 0 ? url.substring(queryIndex + 1) : "";
+        int slash = withoutQuery.lastIndexOf('/');
+        String filename = slash >= 0 ? withoutQuery.substring(slash + 1) : withoutQuery;
+        if (!isInterfacePage(filename)) {
+            return;
+        }
+        boolean ingame = query.contains("ingame=1");
+        synchronized (lock) {
+            loadedPage = filename;
+            loadedIngame = ingame;
+        }
+    }
+
+    private static void extractInterfaceAssets(File browserDir) throws IOException {
+        File htmlDir = new File(browserDir, "interface");
+        ensureDirectory(htmlDir);
+        for (String asset : INTERFACE_ASSETS) {
+            extractResource("/assets/elyx/html/" + asset, new File(htmlDir, asset));
+        }
+        File staleLogo = new File(htmlDir, "elyx-logo.webp");
+        if (staleLogo.isFile()) {
+            try {
+                Files.delete(staleLogo.toPath());
+            } catch (IOException error) {
+                LOG.warn(TAG + "Could not remove stale interface asset: " + staleLogo);
+            }
+        }
+    }
+
+    private static File extractModulePages(File browserDir) throws IOException {
+        File targetRoot = new File(browserDir, "modules");
+        ensureDirectory(targetRoot);
+        for (String relativePath : MODULE_PAGE_PATHS) {
+            extractResource("/assets/elyx/modules/" + relativePath,
+                new File(targetRoot, relativePath));
+        }
+        extractResource("/assets/elyx/modules/module-theme.css",
+            new File(targetRoot, "module-theme.css"));
+        return targetRoot;
+    }
+
+    private static void extractResource(String resource, File target) throws IOException {
         InputStream in = ElyxBrowserManager.class.getResourceAsStream(resource);
         if (in == null) {
-            throw new IOException("Packaged ELYX interface not found: " + resource);
+            throw new IOException("Packaged ELYX resource not found: " + resource);
         }
         byte[] data;
         try {
@@ -612,50 +725,23 @@ public final class ElyxBrowserManager {
             } catch (IOException ignored) {
             }
         }
-        File htmlDir = new File(browserDir, "interface");
-        if (!htmlDir.isDirectory() && !htmlDir.mkdirs()) {
-            throw new IOException("Could not create interface directory: " + htmlDir);
+        File parent = target.getParentFile();
+        if (parent != null) {
+            ensureDirectory(parent);
         }
-        File target = new File(htmlDir, pageName);
+        if (target.isFile() && target.length() == data.length) {
+            byte[] existing = Files.readAllBytes(target.toPath());
+            if (Arrays.equals(existing, data)) {
+                return;
+            }
+        }
         Files.write(target.toPath(), data);
-        return target;
     }
 
-    private static File extractModulePages(File browserDir) throws IOException {
-        File targetRoot = new File(browserDir, "modules");
-        for (String relativePath : MODULE_PAGE_PATHS) {
-            String resource = "/assets/elyx/modules/" + relativePath;
-            InputStream in = ElyxBrowserManager.class.getResourceAsStream(resource);
-            if (in == null) {
-                throw new IOException("Packaged ELYX module not found: " + resource);
-            }
-            File target = new File(targetRoot, relativePath);
-            File parent = target.getParentFile();
-            if (!parent.isDirectory() && !parent.mkdirs()) {
-                try {
-                    in.close();
-                } catch (IOException ignored) {
-                }
-                throw new IOException("Could not create module directory: " + parent);
-            }
-            try {
-                Files.copy(in, target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            } finally {
-                in.close();
-            }
+    private static void ensureDirectory(File directory) throws IOException {
+        if (!directory.isDirectory() && !directory.mkdirs()) {
+            throw new IOException("Could not create ELYX directory: " + directory);
         }
-        String themeResource = "/assets/elyx/modules/module-theme.css";
-        InputStream theme = ElyxBrowserManager.class.getResourceAsStream(themeResource);
-        if (theme == null) {
-            throw new IOException("Packaged ELYX module theme not found: " + themeResource);
-        }
-        try {
-            Files.copy(theme, new File(targetRoot, "module-theme.css").toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        } finally {
-            theme.close();
-        }
-        return targetRoot;
     }
 
     public static String describe(Throwable error) {

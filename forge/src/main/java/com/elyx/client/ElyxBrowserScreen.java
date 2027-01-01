@@ -4,16 +4,9 @@ import java.awt.Rectangle;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
-import java.awt.image.BufferedImage;
-import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.List;
-
-import javax.imageio.ImageIO;
-
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.gui.GuiTextField;
@@ -34,10 +27,6 @@ import org.lwjgl.opengl.GL12;
  */
 public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.Listener {
     private static final int ACCENT = 0xE8C94B;
-    private static final Logger LOG = LogManager.getLogger("ELYX-Browser");
-    private long lastDialogDebug;
-    private boolean dialogFrameDumped;
-    private boolean dialogDebug;
 
     private final ElyxBrowserManager manager = ElyxBrowserManager.get();
     private ElyxOsrBrowser browser;
@@ -51,6 +40,10 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
 
     private int browserWidth = 1;
     private int browserHeight = 1;
+
+    private final int[] frameDimensions = new int[6];
+    private final Rectangle popupRect = new Rectangle();
+    private final int[] popupViewSize = new int[2];
 
     private int mainTexture;
     private int popupTexture;
@@ -78,6 +71,20 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
     private int cancelX = -1;
     private int cancelY = -1;
     private boolean initialized;
+    private final boolean mainMenu;
+
+    public ElyxBrowserScreen() {
+        this(false);
+    }
+
+    public ElyxBrowserScreen(boolean mainMenu) {
+        this.mainMenu = mainMenu;
+    }
+
+    /** True only for the startup Main Menu replacement that shows index.html. */
+    public boolean isMainMenu() {
+        return mainMenu;
+    }
 
     @Override
     public void initGui() {
@@ -114,7 +121,8 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
 
         manager.attach(this);
         try {
-            browser = manager.ensureStarted(mc, browserWidth, browserHeight);
+            browser = manager.ensureStarted(mc, browserWidth, browserHeight,
+                mainMenu ? "index.html" : "clickgui.html", !mainMenu);
             browser.setViewSize(browserWidth, browserHeight);
             manager.setFocused(true);
             loading = manager.isLoading();
@@ -155,84 +163,7 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
         }
     }
 
-    private int[] readPixel(int guiX, int guiY) {
-        ByteBuffer px = ByteBuffer.allocateDirect(4);
-        int fx = Math.max(0, Math.min(mc.displayWidth - 1, guiX * mc.displayWidth / Math.max(1, width)));
-        int fy = Math.max(0, Math.min(mc.displayHeight - 1,
-            mc.displayHeight - 1 - guiY * mc.displayHeight / Math.max(1, height)));
-        GL11.glReadPixels(fx, fy, 1, 1, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, px);
-        return new int[] { px.get(0) & 0xFF, px.get(1) & 0xFF, px.get(2) & 0xFF, px.get(3) & 0xFF };
-    }
-
-    private static String rgba(int[] c) {
-        return c[0] + "," + c[1] + "," + c[2] + "," + c[3];
-    }
-
-    private static String currentGlColor() {
-        java.nio.FloatBuffer fb = ByteBuffer.allocateDirect(16)
-            .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
-        GL11.glGetFloat(GL11.GL_CURRENT_COLOR, fb);
-        return fb.get(0) + "," + fb.get(1) + "," + fb.get(2) + "," + fb.get(3);
-    }
-
-    private void debugPixel(String stage) {
-        int[] c = readPixel(width / 2, height / 2);
-        int[] tl = readPixel(20, 20);
-        LOG.info("[ELYX-Debug] " + stage + " center=" + rgba(c) + " tl=" + rgba(tl)
-            + " color=" + currentGlColor()
-            + " blend=" + GL11.glIsEnabled(GL11.GL_BLEND)
-            + " src=" + GL11.glGetInteger(0x80C9) + " dst=" + GL11.glGetInteger(0x80CA)
-            + " depth=" + GL11.glIsEnabled(GL11.GL_DEPTH_TEST) + " dfunc=" + GL11.glGetInteger(0x0B74)
-            + " dmask=" + GL11.glGetInteger(0x0B72)
-            + " alphaTest=" + GL11.glIsEnabled(GL11.GL_ALPHA_TEST)
-            + " fbo=" + GL11.glGetInteger(0x8CA6) + " seq=" + renderedSequence);
-    }
-
-    private void debugOsr() {
-        try {
-            int w = mainTexWidth;
-            int h = mainTexHeight;
-            ByteBuffer buf = browser.getUploadBuffer();
-            if (buf == null || w <= 0 || h <= 0) {
-                LOG.info("[ELYX-Debug] osr=none");
-                return;
-            }
-            ByteBuffer dup = buf.duplicate();
-            int idx = ((h / 2) * w + (w / 2)) * 4;
-            int b = dup.get(idx) & 0xFF;
-            int g = dup.get(idx + 1) & 0xFF;
-            int r = dup.get(idx + 2) & 0xFF;
-            int a = dup.get(idx + 3) & 0xFF;
-            LOG.info("[ELYX-Debug] osr " + w + "x" + h + " centerBGRA=" + b + "," + g + "," + r + "," + a
-                + " limit=" + dup.limit());
-            if (!dialogFrameDumped) {
-                dialogFrameDumped = true;
-                BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-                int[] row = new int[w];
-                for (int y = 0; y < h; y++) {
-                    for (int x = 0; x < w; x++) {
-                        int i = (y * w + x) * 4;
-                        int bb = dup.get(i) & 0xFF;
-                        int gg = dup.get(i + 1) & 0xFF;
-                        int rr = dup.get(i + 2) & 0xFF;
-                        int aa = dup.get(i + 3) & 0xFF;
-                        row[x] = (aa << 24) | (rr << 16) | (gg << 8) | bb;
-                    }
-                    img.setRGB(0, y, w, 1, row, 0, w);
-                }
-                File out = new File(new File(mc.mcDataDir, "elyx-browser"), "dialog-frame.png");
-                ImageIO.write(img, "png", out);
-                LOG.info("[ELYX-Debug] dumped OSR frame to " + out);
-            }
-        } catch (Throwable error) {
-            LOG.warn("[ELYX-Debug] osr debug failed: " + error, error);
-        }
-    }
-
     private void openDialog(ElyxBrowserManager.JsDialog dialog) {
-        LOG.info("[ELYX-Debug] openDialog type=" + dialog.type + " message=" + dialog.message);
-        dialogFrameDumped = false;
-        lastDialogDebug = 0L;
         activeDialog = dialog;
         if (dialog.type == ElyxBrowserManager.JsDialog.TYPE_PROMPT) {
             dialogField = new GuiTextField(0, fontRendererObj, 0, 0, 200, 20);
@@ -285,36 +216,35 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
             return;
         }
 
-        long debugNow = System.currentTimeMillis();
-        boolean debug = activeDialog != null && debugNow - lastDialogDebug >= 500L;
-        dialogDebug = debug;
-        if (debug) {
-            lastDialogDebug = debugNow;
-            debugPixel("start");
+        long paintedSequence = browser.getMainPaintedSequence();
+        if (paintedSequence != 0L && paintedSequence != renderedSequence) {
+            long sequence = browser.prepareFrame(renderedSequence, frameDimensions);
+            if (sequence != 0L) {
+                renderedSequence = sequence;
+                if (frameDimensions[4] > 0 && frameDimensions[5] > 0) {
+                    uploadMainTexture(frameDimensions[0], frameDimensions[1],
+                        frameDimensions[2], frameDimensions[3],
+                        frameDimensions[4], frameDimensions[5]);
+                }
+            }
         }
-
-        int[] dims = new int[2];
-        long sequence = browser.prepareFrame(renderedSequence, dims);
-        if (sequence != 0L) {
-            renderedSequence = sequence;
-            uploadMainTexture(dims[0], dims[1]);
-        }
-        long popupSequence = browser.preparePopupFrame(renderedPopupSequence, dims);
-        if (popupSequence != 0L) {
-            renderedPopupSequence = popupSequence;
-            uploadPopupTexture(dims[0], dims[1]);
-        }
-        if (debug && sequence != 0L) {
-            LOG.info("[ELYX-Debug] new frame uploaded seq=" + sequence + " dims=" + dims[0] + "x" + dims[1]);
+        long paintedPopupSequence = browser.getPopupPaintedSequence();
+        if (paintedPopupSequence != 0L && paintedPopupSequence != renderedPopupSequence) {
+            long popupSequence = browser.preparePopupFrame(renderedPopupSequence, frameDimensions);
+            if (popupSequence != 0L) {
+                renderedPopupSequence = popupSequence;
+                if (frameDimensions[4] > 0 && frameDimensions[5] > 0) {
+                    uploadPopupTexture(frameDimensions[0], frameDimensions[1],
+                        frameDimensions[2], frameDimensions[3],
+                        frameDimensions[4], frameDimensions[5]);
+                }
+            }
         }
 
         if (mainTexWidth > 0 && mainTexHeight > 0) {
             drawBrowser();
         } else {
             drawRect(0, 0, width, height, 0x55000000);
-        }
-        if (debug) {
-            debugPixel("afterBrowser");
         }
 
         if (loading && activeDialog == null) {
@@ -327,10 +257,6 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
         if (activeDialog != null) {
             layoutDialog();
             drawDialog(mouseX, mouseY);
-            if (debug) {
-                debugOsr();
-                debugPixel("afterDialog");
-            }
         }
 
         super.drawScreen(mouseX, mouseY, partialTicks);
@@ -351,12 +277,11 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
         GlStateManager.bindTexture(mainTexture);
         drawTexturedRect(0.0F, 0.0F, width, height, 0.0F, 0.0F, 1.0F, 1.0F);
 
-        if (popupTexWidth > 0 && popupTexHeight > 0 && browser.isPopupVisible()) {
-            Rectangle popupRect = browser.getPopupRect();
-            int viewW = browser.getViewWidth();
-            int viewH = browser.getViewHeight();
-            if (popupRect != null && viewW > 0 && viewH > 0 && popupRect.width > 0
-                && popupRect.height > 0) {
+        if (popupTexWidth > 0 && popupTexHeight > 0
+                && browser.getPopupGeometry(popupRect, popupViewSize)) {
+            int viewW = popupViewSize[0];
+            int viewH = popupViewSize[1];
+            if (viewW > 0 && viewH > 0 && popupRect.width > 0 && popupRect.height > 0) {
                 float px = (float) popupRect.x * width / viewW;
                 float py = (float) popupRect.y * height / viewH;
                 float pw = (float) popupRect.width * width / viewW;
@@ -387,43 +312,48 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
         tessellator.draw();
     }
 
-    private void uploadMainTexture(int w, int h) {
+    private void uploadMainTexture(int fullWidth, int fullHeight, int x, int y,
+            int regionWidth, int regionHeight) {
         if (mainTexture == 0) {
             mainTexture = GL11.glGenTextures();
         }
-        uploadTexture(mainTexture, browser.getUploadBuffer(), w, h,
-            w != mainTexWidth || h != mainTexHeight);
-        mainTexWidth = w;
-        mainTexHeight = h;
+        boolean recreate = fullWidth != mainTexWidth || fullHeight != mainTexHeight;
+        uploadTexture(mainTexture, browser.getUploadBuffer(), fullWidth, fullHeight,
+            x, y, regionWidth, regionHeight, recreate);
+        mainTexWidth = fullWidth;
+        mainTexHeight = fullHeight;
     }
 
-    private void uploadPopupTexture(int w, int h) {
+    private void uploadPopupTexture(int fullWidth, int fullHeight, int x, int y,
+            int regionWidth, int regionHeight) {
         if (popupTexture == 0) {
             popupTexture = GL11.glGenTextures();
         }
-        uploadTexture(popupTexture, browser.getPopupUploadBuffer(), w, h,
-            w != popupTexWidth || h != popupTexHeight);
-        popupTexWidth = w;
-        popupTexHeight = h;
+        boolean recreate = fullWidth != popupTexWidth || fullHeight != popupTexHeight;
+        uploadTexture(popupTexture, browser.getPopupUploadBuffer(), fullWidth, fullHeight,
+            x, y, regionWidth, regionHeight, recreate);
+        popupTexWidth = fullWidth;
+        popupTexHeight = fullHeight;
     }
 
-    static void uploadTexture(int texture, ByteBuffer pixels, int w, int h,
-            boolean recreate) {
-        if (pixels == null || w <= 0 || h <= 0) {
+    static void uploadTexture(int texture, ByteBuffer pixels, int fullWidth, int fullHeight,
+            int x, int y, int regionWidth, int regionHeight, boolean recreate) {
+        if (pixels == null || fullWidth <= 0 || fullHeight <= 0
+                || regionWidth <= 0 || regionHeight <= 0) {
             return;
         }
         GlStateManager.bindTexture(texture);
         GlStateManager.resetColor();
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1);
         if (recreate) {
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, w, h, 0,
-                GL12.GL_BGRA, GL11.GL_UNSIGNED_BYTE, pixels);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA,
+                fullWidth, fullHeight, 0, GL12.GL_BGRA, GL11.GL_UNSIGNED_BYTE, pixels);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
             GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
         } else {
-            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, w, h,
+            GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, x, y, regionWidth, regionHeight,
                 GL12.GL_BGRA, GL11.GL_UNSIGNED_BYTE, pixels);
         }
         GlStateManager.bindTexture(0);
@@ -445,13 +375,9 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
 
     private void drawDialog(int mouseX, int mouseY) {
         drawRect(0, 0, width, height, 0x88000000);
-        if (dialogDebug) debugPixel("d1-overlay");
         drawRect(panelX - 1, panelY - 1, panelX + panelW + 1, panelY + panelH + 1, 0xFFE8C94B);
-        if (dialogDebug) debugPixel("d2-border");
         drawRect(panelX, panelY, panelX + panelW, panelY + panelH, 0xF0202225);
-        if (dialogDebug) debugPixel("d3-panel");
         drawRect(panelX + 1, panelY + 1, panelX + panelW - 1, panelY + 2, 0x40FFFFFF);
-        if (dialogDebug) debugPixel("d4-highlight");
 
         fontRendererObj.drawString("ELYX CLIENT", panelX + 16, panelY + 12, ACCENT);
         String title;
@@ -479,21 +405,17 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
             }
         }
 
-        if (dialogDebug) debugPixel("d5-text");
         if (dialogField != null) {
             dialogField.drawTextBox();
-            if (dialogDebug) debugPixel("d6-field");
         }
 
         boolean okHover = mouseX >= okX && mouseX < okX + okW
             && mouseY >= okY && mouseY < okY + okH;
         drawDialogButton(okX, okY, okW, okH, "OK", okHover, true);
-        if (dialogDebug) debugPixel("d7-ok");
         if (cancelX >= 0) {
             boolean cancelHover = mouseX >= cancelX && mouseX < cancelX + okW
                 && mouseY >= cancelY && mouseY < cancelY + okH;
             drawDialogButton(cancelX, cancelY, okW, okH, "CANCEL", cancelHover, false);
-            if (dialogDebug) debugPixel("d8-cancel");
         }
     }
 
@@ -621,7 +543,7 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
             return;
         }
 
-        if (pressed && key == Keyboard.KEY_ESCAPE) {
+        if (pressed && key == Keyboard.KEY_ESCAPE && !mainMenu) {
             if (manager.isHtmlModalOpen()) {
                 // Let the page close its open modal; the next ESC closes the screen.
             } else {
@@ -682,7 +604,6 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
         }
         String text = dialogField == null ? "" : dialogField.getText();
         ElyxBrowserManager.JsDialog dialog = activeDialog;
-        LOG.info("[ELYX-Debug] acceptDialog type=" + dialog.type + " text=" + text);
         activeDialog = null;
         dialogField = null;
         dialog.continueWith(true, text);
@@ -693,7 +614,6 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
             return;
         }
         ElyxBrowserManager.JsDialog dialog = activeDialog;
-        LOG.info("[ELYX-Debug] cancelDialog type=" + dialog.type);
         activeDialog = null;
         dialogField = null;
         dialog.continueWith(false, "");

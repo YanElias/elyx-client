@@ -23,32 +23,216 @@ import org.cef.handler.CefScreenInfo;
  * and requires an AWT GLCanvas, which is not usable from Minecraft/LWJGL 2).
  * Painted BGRA frames are copied synchronously out of CEF's native buffer so
  * the Minecraft render thread can upload them to an OpenGL texture later.
+ *
+ * Only the area changed since the previous upload is staged for the render
+ * thread, which avoids copying and uploading a full 1080p buffer on every
+ * hover/animation repaint while keeping the frame pixel-identical.
  */
 public final class ElyxOsrBrowser extends CefBrowser_N implements CefRenderHandler {
     private static final Field SCANCODE_FIELD = findScancodeField();
 
     private final Object frameLock = new Object();
     private final Component eventSource = new Component() { };
+    private final OsrFrame mainFrame = new OsrFrame();
+    private final OsrFrame popupFrame = new OsrFrame();
 
     private int viewWidth;
     private int viewHeight;
 
-    private byte[] pixels;
-    private int frameWidth;
-    private int frameHeight;
-    private long frameSequence;
-    private boolean hasFrame;
-    private ByteBuffer uploadBuffer;
-
-    private byte[] popupPixels;
-    private int popupWidth;
-    private int popupHeight;
-    private long popupSequence;
     private Rectangle popupRect;
     private boolean popupVisible;
-    private ByteBuffer popupUploadBuffer;
 
     private volatile boolean disposed;
+    private volatile long mainPaintedSequence;
+    private volatile long popupPaintedSequence;
+
+    /**
+     * Holds the last complete BGRA frame in a byte[] (so CEF can paint partial
+     * dirty rectangles cheaply) and stages only the dirty region into a direct
+     * buffer for the next GL upload. All mutable fields are guarded by the
+     * enclosing browser's frameLock.
+     */
+    private static final class OsrFrame {
+        private byte[] pixels;
+        private int width;
+        private int height;
+        private long sequence;
+        private boolean hasFrame;
+        private ByteBuffer uploadBuffer;
+        private long lastPreparedSequence;
+
+        private boolean dirtyFull = true;
+        private int dirtyX0;
+        private int dirtyY0;
+        private int dirtyX1;
+        private int dirtyY1;
+
+        void writeFull(ByteBuffer source, int sourceWidth, int sourceHeight) {
+            int size = sourceWidth * sourceHeight * 4;
+            if (pixels == null || pixels.length != size || width != sourceWidth
+                    || height != sourceHeight) {
+                pixels = new byte[size];
+                width = sourceWidth;
+                height = sourceHeight;
+            }
+            copyFullBuffer(source, pixels, size);
+            dirtyFull = true;
+            hasFrame = true;
+            sequence++;
+        }
+
+        void writeDirty(ByteBuffer source, int sourceWidth, int sourceHeight,
+                Rectangle[] dirtyRects) {
+            copyDirtyRects(source, pixels, sourceWidth, sourceHeight, dirtyRects);
+            for (Rectangle rect : dirtyRects) {
+                if (rect == null || rect.width <= 0 || rect.height <= 0) {
+                    continue;
+                }
+                int x0 = Math.max(0, rect.x);
+                int y0 = Math.max(0, rect.y);
+                int x1 = Math.min(sourceWidth, rect.x + rect.width);
+                int y1 = Math.min(sourceHeight, rect.y + rect.height);
+                if (x0 < x1 && y0 < y1) {
+                    markDirty(x0, y0, x1, y1);
+                }
+            }
+            hasFrame = true;
+            sequence++;
+        }
+
+        private void markDirty(int x0, int y0, int x1, int y1) {
+            if (dirtyFull) {
+                return;
+            }
+            if (dirtyX1 <= dirtyX0 || dirtyY1 <= dirtyY0) {
+                dirtyX0 = x0;
+                dirtyY0 = y0;
+                dirtyX1 = x1;
+                dirtyY1 = y1;
+                return;
+            }
+            if (x0 < dirtyX0) {
+                dirtyX0 = x0;
+            }
+            if (y0 < dirtyY0) {
+                dirtyY0 = y0;
+            }
+            if (x1 > dirtyX1) {
+                dirtyX1 = x1;
+            }
+            if (y1 > dirtyY1) {
+                dirtyY1 = y1;
+            }
+        }
+
+        /**
+         * Stages the newest frame for upload. meta receives
+         * [textureWidth, textureHeight, x, y, regionWidth, regionHeight].
+         * A regionWidth/Height of 0 means the sequence advanced without any
+         * pixel changes, so the caller only has to remember the new sequence.
+         */
+        long prepare(long knownSequence, int[] meta) {
+            if (!hasFrame || pixels == null || width <= 0 || height <= 0) {
+                return 0L;
+            }
+            if (sequence == knownSequence) {
+                return 0L;
+            }
+            boolean hasDirty = dirtyX1 > dirtyX0 && dirtyY1 > dirtyY0;
+            boolean full = dirtyFull || knownSequence != lastPreparedSequence;
+            meta[0] = width;
+            meta[1] = height;
+            if (!full && !hasDirty) {
+                // CEF advanced the frame sequence without changing pixels.
+                meta[2] = 0;
+                meta[3] = 0;
+                meta[4] = 0;
+                meta[5] = 0;
+                lastPreparedSequence = sequence;
+                return sequence;
+            }
+            int x;
+            int y;
+            int regionWidth;
+            int regionHeight;
+            if (full) {
+                x = 0;
+                y = 0;
+                regionWidth = width;
+                regionHeight = height;
+            } else {
+                x = Math.max(0, Math.min(width, dirtyX0));
+                y = Math.max(0, Math.min(height, dirtyY0));
+                int x1 = Math.max(x, Math.min(width, dirtyX1));
+                int y1 = Math.max(y, Math.min(height, dirtyY1));
+                regionWidth = x1 - x;
+                regionHeight = y1 - y;
+            }
+
+            meta[2] = x;
+            meta[3] = y;
+            meta[4] = regionWidth;
+            meta[5] = regionHeight;
+
+            if (regionWidth > 0 && regionHeight > 0) {
+                int regionBytes = regionWidth * regionHeight * 4;
+                if (uploadBuffer == null || uploadBuffer.capacity() < regionBytes) {
+                    uploadBuffer = ByteBuffer.allocateDirect(regionBytes);
+                }
+                uploadBuffer.clear();
+                if (full) {
+                    uploadBuffer.put(pixels, 0, regionBytes);
+                } else {
+                    int rowBytes = regionWidth * 4;
+                    for (int row = 0; row < regionHeight; row++) {
+                        int sourceOffset = ((y + row) * width + x) * 4;
+                        uploadBuffer.put(pixels, sourceOffset, rowBytes);
+                    }
+                }
+                uploadBuffer.flip();
+            }
+
+            lastPreparedSequence = sequence;
+            dirtyFull = false;
+            dirtyX0 = 0;
+            dirtyY0 = 0;
+            dirtyX1 = 0;
+            dirtyY1 = 0;
+            return sequence;
+        }
+
+        void reset() {
+            pixels = null;
+            width = 0;
+            height = 0;
+            hasFrame = false;
+            dirtyFull = true;
+            dirtyX0 = 0;
+            dirtyY0 = 0;
+            dirtyX1 = 0;
+            dirtyY1 = 0;
+            lastPreparedSequence = 0L;
+            sequence++;
+        }
+
+        void release() {
+            pixels = null;
+            uploadBuffer = null;
+            width = 0;
+            height = 0;
+            hasFrame = false;
+            dirtyFull = true;
+            dirtyX0 = 0;
+            dirtyY0 = 0;
+            dirtyX1 = 0;
+            dirtyY1 = 0;
+            lastPreparedSequence = 0L;
+        }
+
+        ByteBuffer uploadBuffer() {
+            return uploadBuffer;
+        }
+    }
 
     private ElyxOsrBrowser(CefClient client, String url, int width, int height) {
         super(client, url, null, null, null, null);
@@ -123,55 +307,39 @@ public final class ElyxOsrBrowser extends CefBrowser_N implements CefRenderHandl
         }
     }
 
-    /** Copies the newest main frame (if any) into the internal direct buffer. */
-    public long prepareFrame(long knownSequence, int[] sizeOut) {
+    /**
+     * Stages the newest main frame (if any) into the upload buffer.
+     * Returns 0 when there is nothing new; otherwise meta receives
+     * [textureWidth, textureHeight, x, y, regionWidth, regionHeight].
+     */
+    public long prepareFrame(long knownSequence, int[] meta) {
         synchronized (frameLock) {
-            if (!hasFrame || pixels == null || frameWidth <= 0 || frameHeight <= 0
-                || frameSequence == knownSequence) {
+            if (disposed) {
                 return 0L;
             }
-            int size = frameWidth * frameHeight * 4;
-            if (uploadBuffer == null || uploadBuffer.capacity() < size) {
-                uploadBuffer = ByteBuffer.allocateDirect(size);
-            }
-            uploadBuffer.clear();
-            uploadBuffer.put(pixels, 0, size);
-            uploadBuffer.flip();
-            sizeOut[0] = frameWidth;
-            sizeOut[1] = frameHeight;
-            return frameSequence;
+            return mainFrame.prepare(knownSequence, meta);
         }
     }
 
     public ByteBuffer getUploadBuffer() {
         synchronized (frameLock) {
-            return uploadBuffer;
+            return mainFrame.uploadBuffer();
         }
     }
 
-    /** Copies the newest popup frame (e.g. an open select menu) if visible. */
-    public long preparePopupFrame(long knownSequence, int[] sizeOut) {
+    /** Stages the newest popup frame (e.g. an open select menu) if visible. */
+    public long preparePopupFrame(long knownSequence, int[] meta) {
         synchronized (frameLock) {
-            if (!popupVisible || popupPixels == null || popupWidth <= 0 || popupHeight <= 0
-                || popupRect == null || popupSequence == knownSequence) {
+            if (disposed || !popupVisible || popupRect == null) {
                 return 0L;
             }
-            int size = popupWidth * popupHeight * 4;
-            if (popupUploadBuffer == null || popupUploadBuffer.capacity() < size) {
-                popupUploadBuffer = ByteBuffer.allocateDirect(size);
-            }
-            popupUploadBuffer.clear();
-            popupUploadBuffer.put(popupPixels, 0, size);
-            popupUploadBuffer.flip();
-            sizeOut[0] = popupWidth;
-            sizeOut[1] = popupHeight;
-            return popupSequence;
+            return popupFrame.prepare(knownSequence, meta);
         }
     }
 
     public ByteBuffer getPopupUploadBuffer() {
         synchronized (frameLock) {
-            return popupUploadBuffer;
+            return popupFrame.uploadBuffer();
         }
     }
 
@@ -185,6 +353,30 @@ public final class ElyxOsrBrowser extends CefBrowser_N implements CefRenderHandl
         synchronized (frameLock) {
             return popupRect == null ? null : new Rectangle(popupRect);
         }
+    }
+
+    /**
+     * Copies popup geometry without allocating. Returns false when no popup
+     * is currently visible.
+     */
+    public boolean getPopupGeometry(Rectangle outRect, int[] outViewSize) {
+        synchronized (frameLock) {
+            if (disposed || !popupVisible || popupRect == null) {
+                return false;
+            }
+            outRect.setBounds(popupRect);
+            outViewSize[0] = viewWidth;
+            outViewSize[1] = viewHeight;
+            return true;
+        }
+    }
+
+    public long getMainPaintedSequence() {
+        return mainPaintedSequence;
+    }
+
+    public long getPopupPaintedSequence() {
+        return popupPaintedSequence;
     }
 
     // ------------------------------------------------------------------
@@ -304,11 +496,14 @@ public final class ElyxOsrBrowser extends CefBrowser_N implements CefRenderHandl
     @Override
     public void onPopupShow(CefBrowser browser, boolean show) {
         synchronized (frameLock) {
+            if (disposed) {
+                return;
+            }
             popupVisible = show;
             if (!show) {
                 popupRect = null;
-                popupPixels = null;
-                popupSequence++;
+                popupFrame.reset();
+                popupPaintedSequence = 0L;
             }
         }
         if (!show) {
@@ -322,7 +517,14 @@ public final class ElyxOsrBrowser extends CefBrowser_N implements CefRenderHandl
             return;
         }
         synchronized (frameLock) {
-            popupRect = new Rectangle(size);
+            if (disposed) {
+                return;
+            }
+            if (popupRect == null) {
+                popupRect = new Rectangle(size);
+            } else {
+                popupRect.setBounds(size);
+            }
         }
     }
 
@@ -337,41 +539,22 @@ public final class ElyxOsrBrowser extends CefBrowser_N implements CefRenderHandl
                 return;
             }
             if (popup) {
-                copyPopupFrame(buffer, width, height);
+                popupFrame.writeFull(buffer, width, height);
+                popupPaintedSequence = popupFrame.sequence;
             } else {
-                copyMainFrame(buffer, width, height, dirtyRects);
+                int size = width * height * 4;
+                if (mainFrame.pixels == null || mainFrame.pixels.length != size
+                        || mainFrame.width != width || mainFrame.height != height) {
+                    mainFrame.writeFull(buffer, width, height);
+                } else if (dirtyRects != null && dirtyRects.length > 0
+                        && bufferLimit(buffer) >= size) {
+                    mainFrame.writeDirty(buffer, width, height, dirtyRects);
+                } else {
+                    mainFrame.writeFull(buffer, width, height);
+                }
+                mainPaintedSequence = mainFrame.sequence;
             }
         }
-    }
-
-    private void copyMainFrame(ByteBuffer buffer, int width, int height, Rectangle[] dirtyRects) {
-        int size = width * height * 4;
-        boolean resized = pixels == null || pixels.length != size
-            || frameWidth != width || frameHeight != height;
-        if (resized) {
-            pixels = new byte[size];
-            frameWidth = width;
-            frameHeight = height;
-            copyFullBuffer(buffer, pixels, size);
-        } else if (dirtyRects != null && dirtyRects.length > 0 && bufferLimit(buffer) >= size) {
-            copyDirtyRects(buffer, pixels, width, height, dirtyRects);
-        } else {
-            copyFullBuffer(buffer, pixels, size);
-        }
-        hasFrame = true;
-        frameSequence++;
-    }
-
-    private void copyPopupFrame(ByteBuffer buffer, int width, int height) {
-        int size = width * height * 4;
-        if (popupPixels == null || popupPixels.length != size
-            || popupWidth != width || popupHeight != height) {
-            popupPixels = new byte[size];
-            popupWidth = width;
-            popupHeight = height;
-        }
-        copyFullBuffer(buffer, popupPixels, size);
-        popupSequence++;
     }
 
     private static int bufferLimit(ByteBuffer buffer) {
@@ -450,7 +633,18 @@ public final class ElyxOsrBrowser extends CefBrowser_N implements CefRenderHandl
 
     @Override
     public void close(boolean force) {
-        disposed = true;
+        synchronized (frameLock) {
+            if (disposed) {
+                return;
+            }
+            disposed = true;
+            mainFrame.release();
+            popupFrame.release();
+            popupRect = null;
+            popupVisible = false;
+            mainPaintedSequence = 0L;
+            popupPaintedSequence = 0L;
+        }
         super.close(force);
     }
 }

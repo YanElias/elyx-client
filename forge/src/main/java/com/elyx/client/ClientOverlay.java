@@ -2,6 +2,8 @@ package com.elyx.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.gui.GuiScreen;
 import org.lwjgl.input.Keyboard;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -31,6 +33,8 @@ public class ClientOverlay {
     );
 
     private boolean hudEnabled = true;
+    private GuiScreen lastScreen;
+    private GuiMainMenu suppressedMainMenu;
 
     public ClientOverlay() {
         ClientRegistry.registerKeyBinding(TOGGLE_HUD);
@@ -47,6 +51,28 @@ public class ClientOverlay {
         }
 
         Minecraft minecraft = Minecraft.getMinecraft();
+        GuiScreen currentScreen = minecraft.currentScreen;
+        if (currentScreen instanceof GuiMainMenu) {
+            if (currentScreen == suppressedMainMenu) {
+                lastScreen = currentScreen;
+                return;
+            }
+            // Closing the custom Main Menu intentionally returns to the vanilla
+            // Main Menu for this transition; do not immediately replace it again.
+            if (lastScreen instanceof ElyxBrowserScreen
+                    && ((ElyxBrowserScreen) lastScreen).isMainMenu()) {
+                suppressedMainMenu = (GuiMainMenu) currentScreen;
+                lastScreen = currentScreen;
+                return;
+            }
+            minecraft.displayGuiScreen(new ElyxBrowserScreen(true));
+            lastScreen = minecraft.currentScreen;
+            return;
+        }
+        if (suppressedMainMenu != null && currentScreen != suppressedMainMenu) {
+            suppressedMainMenu = null;
+        }
+        lastScreen = currentScreen;
 
         while (TOGGLE_HUD.isPressed()) {
             hudEnabled = !hudEnabled;
@@ -54,13 +80,13 @@ public class ClientOverlay {
         }
 
         while (OPEN_GUI.isPressed()) {
-            if (minecraft.currentScreen == null) {
-                minecraft.displayGuiScreen(new ElyxBrowserScreen());
+            if (minecraft.currentScreen == null && minecraft.theWorld != null) {
+                minecraft.displayGuiScreen(new ElyxBrowserScreen(false));
             }
         }
 
         while (OPEN_HUD_EDITOR.isPressed()) {
-            if (minecraft.currentScreen == null) {
+            if (minecraft.currentScreen == null && minecraft.theWorld != null) {
                 minecraft.displayGuiScreen(new ElyxHudEditorScreen());
             }
         }

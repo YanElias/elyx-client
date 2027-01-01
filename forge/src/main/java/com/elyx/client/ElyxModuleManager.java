@@ -29,6 +29,7 @@ import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.gui.GuiMultiplayer;
 import net.minecraft.client.gui.GuiSelectWorld;
+import net.minecraft.client.gui.GuiOptions;
 import net.minecraft.client.network.NetworkPlayerInfo;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.settings.KeyBinding;
@@ -82,12 +83,17 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         new KeyBinding("key.elyx.screenshot", Keyboard.KEY_F9, "key.categories.elyx");
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final JsonParser JSON_PARSER = new JsonParser();
+    private static final SimpleDateFormat CLOCK_FORMAT =
+        new SimpleDateFormat("HH:mm:ss", Locale.ROOT);
 
     private static final class ModuleState {
         boolean enabled;
         double x = -1.0D;
         double y = -1.0D;
         double scale = 1.0D;
+        boolean visible = true;
+        boolean locked;
         Map<String, Object> config = new LinkedHashMap<String, Object>();
 
         transient ElyxOsrBrowser browser;
@@ -102,6 +108,7 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
     private final Map<String, ModuleState> states = new LinkedHashMap<String, ModuleState>();
     private final Deque<Long> leftClicks = new ArrayDeque<Long>();
     private final Deque<Long> rightClicks = new ArrayDeque<Long>();
+    private final int[] uploadMeta = new int[6];
     private final ElyxBrowserManager browserManager = ElyxBrowserManager.get();
 
     private Minecraft minecraft;
@@ -114,6 +121,11 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
     private int scaleFactor = 1;
     private int viewportWidth = 1;
     private int viewportHeight = 1;
+    private ScaledResolution scaledResolution;
+    private int scaledDisplayWidth = -1;
+    private int scaledDisplayHeight = -1;
+    private int scaledGuiScale = -1;
+    private List<String> allModuleIds;
     private boolean initialized;
     private boolean keyBindingsRegistered;
     private boolean overlaysVisible = true;
@@ -208,27 +220,41 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         if (state == null) {
             throw new IllegalArgumentException("Unknown ELYX module: " + id);
         }
-        boolean configChanged = false;
-        if (config != null) {
-            Object waypoints = state.config.get("waypoints");
-            Map<String, Object> nextConfig = new LinkedHashMap<String, Object>(config);
-            if ("waypoints".equals(id) && !nextConfig.containsKey("waypoints")
-                    && waypoints != null) {
-                nextConfig.put("waypoints", waypoints);
-            }
-            if (!state.config.equals(nextConfig)) {
-                state.config = nextConfig;
-                configChanged = true;
-            }
+        boolean configChanged = updateModuleConfig(id, state, config);
+        boolean enabledChanged = applyModuleEnabled(id, state, enabled);
+        if (enabledChanged) {
+            saveSettings();
+            syncMainInterfaceState(id, state);
+        } else if (configChanged) {
+            saveSettings();
         }
+    }
+
+    private boolean updateModuleConfig(String id, ModuleState state,
+            Map<String, Object> config) {
+        if (config == null) {
+            return false;
+        }
+        Object waypoints = state.config.get("waypoints");
+        Map<String, Object> nextConfig = new LinkedHashMap<String, Object>(config);
+        if ("waypoints".equals(id) && !nextConfig.containsKey("waypoints")
+                && waypoints != null) {
+            nextConfig.put("waypoints", waypoints);
+        }
+        if (state.config.equals(nextConfig)) {
+            return false;
+        }
+        state.config = nextConfig;
+        return true;
+    }
+
+    private boolean applyModuleEnabled(String id, ModuleState state, boolean enabled)
+            throws IOException {
         if (state.enabled == enabled) {
             if (enabled) {
                 ensureBrowser(id, state);
             }
-            if (configChanged) {
-                saveSettings();
-            }
-            return;
+            return false;
         }
         state.enabled = enabled;
         if (enabled) {
@@ -242,8 +268,7 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             closeBrowser(state);
             restoreFeatureIfNeeded(id);
         }
-        saveSettings();
-        syncMainInterfaceState(id, state);
+        return true;
     }
 
     private void syncMainInterfaceState(String id, ModuleState state) {
@@ -260,7 +285,7 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
     public boolean onQuery(CefBrowser browser, String request, CefQueryCallback callback) {
         JsonObject message;
         try {
-            JsonElement parsed = new JsonParser().parse(request);
+            JsonElement parsed = JSON_PARSER.parse(request);
             if (!parsed.isJsonObject()) {
                 callback.failure(400, "Expected a JSON object");
                 return true;
@@ -404,7 +429,8 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
                 return true;
             }
             if (!"closeInterface".equals(action) && !"openHudEditor".equals(action)
-                    && !"openSingleplayer".equals(action) && !"openMultiplayer".equals(action)) {
+                    && !"openSingleplayer".equals(action) && !"openMultiplayer".equals(action)
+                    && !"openOptions".equals(action) && !"quitGame".equals(action)) {
                 callback.failure(400, "Unsupported ELYX client action: " + action);
                 return true;
             }
@@ -430,8 +456,13 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             @Override
             public void run() {
                 try {
-                    setModule(id, enabled, config);
                     ModuleState state = states.get(id);
+                    if (state == null) {
+                        callback.failure(404, "Unknown ELYX module: " + id);
+                        return;
+                    }
+                    updateModuleConfig(id, state, config);
+                    boolean enabledChanged = applyModuleEnabled(id, state, enabled);
                     if (message.has("x") && message.get("x").isJsonPrimitive()) {
                         state.x = message.get("x").getAsDouble();
                     }
@@ -441,8 +472,17 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
                     if (message.has("scale") && message.get("scale").isJsonPrimitive()) {
                         state.scale = message.get("scale").getAsDouble();
                     }
+                    if (message.has("visible") && message.get("visible").isJsonPrimitive()) {
+                        state.visible = message.get("visible").getAsBoolean();
+                    }
+                    if (message.has("locked") && message.get("locked").isJsonPrimitive()) {
+                        state.locked = message.get("locked").getAsBoolean();
+                    }
                     clampPosition(state);
                     saveSettings();
+                    if (enabledChanged) {
+                        syncMainInterfaceState(id, state);
+                    }
                     callback.success("ok");
                 } catch (Exception error) {
                     callback.failure(500, error.getMessage() == null
@@ -466,6 +506,11 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
                         minecraft.displayGuiScreen(new GuiSelectWorld(minecraft.currentScreen));
                     } else if ("openMultiplayer".equals(action)) {
                         minecraft.displayGuiScreen(new GuiMultiplayer(minecraft.currentScreen));
+                    } else if ("openOptions".equals(action)) {
+                        minecraft.displayGuiScreen(new GuiOptions(minecraft.currentScreen,
+                            minecraft.gameSettings));
+                    } else if ("quitGame".equals(action)) {
+                        minecraft.shutdown();
                     }
                     callback.success("ok");
                 } catch (RuntimeException error) {
@@ -489,6 +534,8 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             value.put("x", Double.valueOf(state.x));
             value.put("y", Double.valueOf(state.y));
             value.put("scale", Double.valueOf(state.scale));
+            value.put("visible", Boolean.valueOf(state.visible));
+            value.put("locked", Boolean.valueOf(state.locked));
             snapshot.put(id, value);
         }
         return snapshot;
@@ -586,6 +633,9 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             if (!state.enabled || state.browser == null) {
                 continue;
             }
+            if (!state.visible) {
+                continue;
+            }
             uploadFrame(state);
         }
         drawModuleTextures();
@@ -593,10 +643,19 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
     }
 
     private void updateViewport(Minecraft mc) {
-        ScaledResolution resolution = new ScaledResolution(mc);
-        int newScale = resolution.getScaleFactor();
-        int newWidth = resolution.getScaledWidth();
-        int newHeight = resolution.getScaledHeight();
+        int displayWidth = Math.max(1, mc.displayWidth);
+        int displayHeight = Math.max(1, mc.displayHeight);
+        int guiScale = mc.gameSettings.guiScale;
+        if (scaledResolution == null || scaledDisplayWidth != displayWidth
+                || scaledDisplayHeight != displayHeight || scaledGuiScale != guiScale) {
+            scaledResolution = new ScaledResolution(mc);
+            scaledDisplayWidth = displayWidth;
+            scaledDisplayHeight = displayHeight;
+            scaledGuiScale = guiScale;
+        }
+        int newScale = scaledResolution.getScaleFactor();
+        int newWidth = scaledResolution.getScaledWidth();
+        int newHeight = scaledResolution.getScaledHeight();
         if (newWidth == viewportWidth && newHeight == viewportHeight && newScale == scaleFactor) {
             return;
         }
@@ -771,7 +830,7 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
             data.put("ms", Integer.valueOf(getPing(mc)));
             data.put("server", serverAddress(mc));
         } else if ("clock".equals(id)) {
-            data.put("time", new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date()));
+            data.put("time", CLOCK_FORMAT.format(new Date()));
         } else if ("memory".equals(id)) {
             Runtime runtime = Runtime.getRuntime();
             data.put("used", formatBytes(runtime.totalMemory() - runtime.freeMemory()));
@@ -1029,21 +1088,24 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
     }
 
     private void uploadFrame(ModuleState state) {
-        int[] dimensions = new int[2];
-        long sequence = state.browser.prepareFrame(state.renderedSequence, dimensions);
+        int[] meta = uploadMeta;
+        long sequence = state.browser.prepareFrame(state.renderedSequence, meta);
         if (sequence == 0L) {
             return;
         }
         state.renderedSequence = sequence;
+        if (meta[4] <= 0 || meta[5] <= 0) {
+            return;
+        }
         if (state.texture == 0) {
             state.texture = GL11.glGenTextures();
         }
-        boolean recreate = dimensions[0] != state.textureWidth
-            || dimensions[1] != state.textureHeight;
+        boolean recreate = meta[0] != state.textureWidth
+            || meta[1] != state.textureHeight;
         ElyxBrowserScreen.uploadTexture(state.texture, state.browser.getUploadBuffer(),
-            dimensions[0], dimensions[1], recreate);
-        state.textureWidth = dimensions[0];
-        state.textureHeight = dimensions[1];
+            meta[0], meta[1], meta[2], meta[3], meta[4], meta[5], recreate);
+        state.textureWidth = meta[0];
+        state.textureHeight = meta[1];
     }
 
     private void drawModuleTextures() {
@@ -1057,7 +1119,7 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.enableTexture2D();
         for (ModuleState state : states.values()) {
-            if (!state.enabled || state.texture == 0 || state.textureWidth == 0
+            if (!state.enabled || !state.visible || state.texture == 0 || state.textureWidth == 0
                     || state.textureHeight == 0) {
                 continue;
             }
@@ -1266,9 +1328,8 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         int size = 4 + (int) (configNumber(state, "setting0", 50.0D) / 4.0D);
         int thickness = 1 + (int) (configNumber(state, "setting1", 50.0D) / 25.0D);
         int gap = (int) (configNumber(state, "setting2", 50.0D) / 10.0D);
-        ScaledResolution resolution = new ScaledResolution(minecraft);
-        int centerX = resolution.getScaledWidth() / 2;
-        int centerY = resolution.getScaledHeight() / 2;
+        int centerX = viewportWidth / 2;
+        int centerY = viewportHeight / 2;
         int color = 0xFFE8C94B;
         drawRect(centerX - size, centerY - thickness / 2,
             centerX - gap, centerY + (thickness + 1) / 2, color);
@@ -1377,11 +1438,36 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
         return requireState(id).y;
     }
 
+    public boolean isModuleVisible(String id) {
+        return requireState(id).visible;
+    }
+
+    public void setModuleVisible(String id, boolean visible) throws IOException {
+        requireState(id).visible = visible;
+        saveSettings();
+    }
+
+    public boolean isModuleLocked(String id) {
+        return requireState(id).locked;
+    }
+
+    public void setModuleLocked(String id, boolean locked) throws IOException {
+        requireState(id).locked = locked;
+        saveSettings();
+    }
+
+    public void resetModuleScale(String id) throws IOException {
+        requireState(id).scale = 1.0D;
+        clampPosition(requireState(id));
+        saveSettings();
+    }
+
     public String findModuleAt(double x, double y) {
         String[] ids = browserManager.getModuleIds();
         for (int i = ids.length - 1; i >= 0; i--) {
             ModuleState state = states.get(ids[i]);
             if (state != null && state.enabled
+                    && state.visible
                     && x >= state.x && y >= state.y
                     && x <= state.x + 240.0D * state.scale
                     && y <= state.y + 120.0D * state.scale) {
@@ -1402,9 +1488,14 @@ public final class ElyxModuleManager implements ElyxBrowserManager.JsBridgeHandl
     }
 
     public List<String> getAllModuleIds() {
-        List<String> ids = new ArrayList<String>();
-        for (String id : browserManager.getModuleIds()) {
-            ids.add(id);
+        List<String> ids = allModuleIds;
+        if (ids == null) {
+            List<String> list = new ArrayList<String>();
+            for (String id : browserManager.getModuleIds()) {
+                list.add(id);
+            }
+            ids = Collections.unmodifiableList(list);
+            allModuleIds = ids;
         }
         return ids;
     }

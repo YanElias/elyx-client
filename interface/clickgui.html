@@ -198,11 +198,11 @@ body.ingame #client.sidebar-mode .window{
 .profiles-page{padding:0!important}.profiles-content{width:100%;min-width:0;overflow:auto;padding:24px 27px}.profiles-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px}.profiles-heading .page-title{margin:0 0 6px}.profiles-subtitle{font-size:10px;color:#92969b}.profiles-create{flex-shrink:0;padding:10px 13px;background:#e8c94b;color:#171717;border:0;border-radius:5px;font-size:9px;font-weight:bold;letter-spacing:1px}.profiles-create:hover{filter:brightness(1.1);transform:translateY(-1px)}.profiles-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.profile-card{min-width:0;padding:15px;background:#222428;border:1px solid rgba(255,255,255,.09);border-radius:8px;transition:.16s}.profile-card.selected{border-color:rgba(232,201,75,.58);background:linear-gradient(145deg,#302f27,#242528 65%)}.profile-top{display:flex;align-items:center;justify-content:space-between;gap:9px}.profile-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:bold;color:#f1f1f1}.profile-status{flex-shrink:0;color:#e8c94b;font-size:8px;letter-spacing:1px}.profile-info{margin-top:8px;color:#92969b;font-size:9px}.profile-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:15px}.profile-action{padding:7px 10px;background:#303237;border:1px solid rgba(255,255,255,.10);border-radius:5px;color:#ddd;font-size:8px;letter-spacing:.5px}.profile-action:hover{border-color:#e8c94b;color:#e8c94b}.profile-action.load{background:#e8c94b;border-color:#e8c94b;color:#171717;font-weight:bold}.profile-action.delete:hover{border-color:#e47777;color:#ff8585}.profiles-empty{grid-column:1/-1;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:25px;border:1px dashed rgba(255,255,255,.18);border-radius:8px}.profiles-empty-icon{width:45px;height:45px;display:grid;place-items:center;margin-bottom:13px;border:1px solid rgba(232,201,75,.35);border-radius:11px;color:#e8c94b;font-size:21px}.profiles-empty strong{font-size:12px;margin-bottom:7px}.profiles-empty span{max-width:270px;color:#92969b;font-size:10px;line-height:1.5}.profile-modal-bg{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.68)}.profile-modal-bg.show{display:flex}.profile-modal{width:100%;max-width:350px;padding:20px;background:#222427;border:1px solid rgba(255,255,255,.16);border-radius:9px;box-shadow:0 15px 50px #0009}.profile-modal h2{font-size:14px;margin-bottom:8px}.profile-modal p{color:#92969b;font-size:10px;line-height:1.5;margin-bottom:15px}.profile-modal input{width:100%;padding:10px;color:#eee;background:#151719;border:1px solid rgba(255,255,255,.16);border-radius:5px;font-size:11px;outline:0}.profile-modal input:focus{border-color:#e8c94b}.profile-modal-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:15px}.profile-modal-actions button{padding:8px 12px;border-radius:5px;font-size:9px}.profile-modal-cancel{color:#ddd;background:#303237;border:1px solid rgba(255,255,255,.12)}.profile-modal-confirm{color:#171717;background:#e8c94b;border:1px solid #e8c94b;font-weight:bold}@media(max-width:600px){.profiles-content{padding:18px 13px}.profiles-grid{grid-template-columns:1fr}.profiles-heading{align-items:flex-start}.profiles-create{padding:9px 10px;font-size:8px}}
 </style>
 </head>
-<body class="ingame">
+<body>
 <section id="client">
 <div class="window">
   <header class="header">
-    <div class="brand"><div class="brand-icon"><img src="elyx-logo.webp" alt="ELYX"></div><div class="brand-name">ELYX <span>CLIENT</span></div></div>
+    <div class="brand"><div class="brand-icon"><img src="elyx-logo.png" alt="ELYX"></div><div class="brand-name">ELYX <span>CLIENT</span></div></div>
     <div class="tabs">
       <button class="tab active" data-page="mods" onclick="setPage('mods')">MODS</button>
       <button class="tab" data-page="settings" onclick="setPage('settings')">CONFIGURAÇÕES</button>
@@ -369,11 +369,11 @@ var definitions=[
 
 function loadData(){try{return JSON.parse(localStorage.getItem('elyx_modules')||localStorage.getItem('yellu_modules')||'{}')}catch(e){return {}}}
 var saved=loadData();
-var modules=definitions.map((d,i)=>({id:i,name:d[0],icon:d[1],cat:d[2],desc:d[3],tag:d[4],on:(saved[i] && saved[i].on)||false,favorite:(saved[i] && saved[i].favorite)||false,config:(saved[i] && saved[i].config)||{},hidden:d[0]==='__reserved_removed_keystrokes_hud__'||d[0]==='__reserved_removed_cps_display__'})).filter(m=>!m.hidden);
+var modules=definitions.map((d,i)=>({id:i,name:d[0],icon:d[1],cat:d[2],desc:d[3],tag:d[4],on:(saved[i] && saved[i].on)||false,favorite:(saved[i] && saved[i].favorite)||false,config:(saved[i] && saved[i].config)||{},visible:saved[i]&&saved[i].visible!==false,locked:!!(saved[i]&&saved[i].locked),hidden:d[0]==='__reserved_removed_keystrokes_hud__'||d[0]==='__reserved_removed_cps_display__'})).filter(m=>!m.hidden);
 var category='All',filter='All',editing=null,draft={};
 var profiles={};try{profiles=JSON.parse(localStorage.getItem('elyx_profiles')||localStorage.getItem('yellu_profiles')||'{}')}catch(e){}
 
-function persist(){var data={};modules.forEach(m=>data[m.id]={on:m.on,favorite:m.favorite,config:m.config});localStorage.setItem('elyx_modules',JSON.stringify(data))}
+function persist(){var data={};modules.forEach(m=>data[m.id]={on:m.on,favorite:m.favorite,config:m.config,visible:m.visible!==false,locked:!!m.locked,x:typeof m.x==='number'?m.x:-1,y:typeof m.y==='number'?m.y:-1,scale:typeof m.scale==='number'?m.scale:1});localStorage.setItem('elyx_modules',JSON.stringify(data))}
 function toast(msg){if(localStorage.getItem('elyx_notifications')==='false')return;var el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove('show'),1900)}
 function clientAction(action){
  if(!document.body.classList.contains('ingame')||typeof window.cefQuery!=='function'){
@@ -384,12 +384,15 @@ function clientAction(action){
  });
 }
 function openHudEditor(){clientAction('openHudEditor')}
-function closeGameScreen(){closeClient();clientAction('closeInterface')}
+function closeGameScreen(){
+ if(document.body.classList.contains('ingame')){closeClient();clientAction('closeInterface')}
+ else{window.location.href='index.html'}
+}
 function moduleKey(m){return m.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
 function syncModule(m){
  if(!document.body.classList.contains('ingame')||typeof window.cefQuery!=='function')return;
  var id=moduleKey(m);
- window.cefQuery({request:JSON.stringify({action:'module',id:id,enabled:!!m.on,config:m.config||{},x:typeof m.x==='number'?m.x:-1,y:typeof m.y==='number'?m.y:-1,scale:typeof m.scale==='number'?m.scale:1}),persistent:false,
+ window.cefQuery({request:JSON.stringify({action:'module',id:id,enabled:!!m.on,config:m.config||{},x:typeof m.x==='number'?m.x:-1,y:typeof m.y==='number'?m.y:-1,scale:typeof m.scale==='number'?m.scale:1,visible:m.visible!==false,locked:!!m.locked}),persistent:false,
   onSuccess:function(){},onFailure:function(code,message){toast('Module sync failed: '+message)}
  });
 }
@@ -403,8 +406,9 @@ function syncAllModulesFromJava(){
    modules.forEach(function(m){var state=states[moduleKey(m)];if(state){
     m.on=!!state.enabled;m.config=Object.assign({},m.config||{},state.config||{});
     m.x=state.x;m.y=state.y;m.scale=state.scale;
+    m.visible=state.visible!==false;m.locked=!!state.locked;
    }});
-   persist();render();syncAllModules();
+   persist();render();
   },
   onFailure:function(code,message){toast('Module state sync failed: '+message)}
  });
@@ -417,7 +421,7 @@ window.ELYXUpdateModuleFromJava=function(id,enabled,config){
 };
 function minimizeClient(){document.getElementById('home').style.display='none';closeClient();document.getElementById('minimized').classList.add('visible')}
 function restoreClient(){document.getElementById('home').style.display='block';document.getElementById('minimized').classList.remove('visible')}
-function openClient(page){if(!page)page='mods';document.getElementById('client').classList.add('open');setPage(page);render()}
+function openClient(page){if(!page)page='mods';document.getElementById('client').classList.add('open');setPage(page)}
 function closeClient(){document.getElementById('client').classList.remove('open')}
 function setPage(page){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.getElementById('modsPage').style.display=page==='mods'?'flex':'none';document.getElementById('settingsPage').classList.toggle('show',page==='settings');document.getElementById('profilesPage').classList.toggle('show',page==='profiles');document.getElementById('cosmeticsPage').classList.toggle('show',page==='cosmetics');if(page==='settings')renderSettingsCategory(currentSettingsCategory);if(page==='profiles')renderProfiles();if(page==='cosmetics')renderCosmetics()}
 function setCategory(value,button){playInterfaceSound();category=value;filter='All';document.querySelectorAll('.category').forEach(b=>b.classList.remove('active'));button.classList.add('active');document.querySelectorAll('.filter').forEach(b=>b.classList.remove('active'));document.querySelector('.filter').classList.add('active');render()}
@@ -527,17 +531,22 @@ function setRangeSetting(key,value){
  var output=document.getElementById('value-'+key);
  if(output)output.textContent=value+'%';
 }
+var interfaceAudioContext=null;
 function playInterfaceSound(){
  if(localStorage.getItem('elyx_interface_sounds')==='false')return;
  var level=Number(localStorage.getItem('elyx_sound_volume')||35);
  if(level<=0)return;
  try{
-  var context=new (window.AudioContext||window.webkitAudioContext)();
+  var AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass)return;
+  if(!interfaceAudioContext)interfaceAudioContext=new AudioContextClass();
+  var context=interfaceAudioContext;
+  if(context.state==='suspended'&&context.resume)context.resume();
   var oscillator=context.createOscillator(),gain=context.createGain();
   oscillator.connect(gain);gain.connect(context.destination);
   oscillator.frequency.value=540;gain.gain.value=(level/100)*0.025;
+  oscillator.onended=function(){try{oscillator.disconnect();gain.disconnect()}catch(error){}};
   oscillator.start();oscillator.stop(context.currentTime+0.045);
-  oscillator.onended=function(){context.close()};
  }catch(error){}
 }
 function renderSettingsCategory(category){
@@ -570,11 +579,11 @@ function setSettingsCategory(category,button){
 var activeProfile=localStorage.getItem('elyx_active_profile')||'';
 function saveProfiles(){localStorage.setItem('elyx_profiles',JSON.stringify(profiles));localStorage.setItem('elyx_active_profile',activeProfile)}
 function saveProfileToJava(name,data){if(!document.body.classList.contains('ingame')||typeof window.cefQuery!=='function')return;window.cefQuery({request:JSON.stringify({action:'profileCreate',name:name,data:data}),persistent:false,onSuccess:function(){},onFailure:function(code,message){toast('Persistent profile save failed: '+message)}})}
-function captureProfile(){var ui={};Object.keys(localStorage).forEach(function(key){if(key.indexOf('elyx_')===0)ui[key]=localStorage.getItem(key)});return {modules:modules.map(function(m){return {on:!!m.on,config:Object.assign({},m.config||{}),x:typeof m.x==='number'?m.x:-1,y:typeof m.y==='number'?m.y:-1,scale:typeof m.scale==='number'?m.scale:1}}),ui:ui,cosmetics:{elyxCape:document.getElementById('cosmeticCapePreview').classList.contains('equipped')}}}
+function captureProfile(){var ui={};Object.keys(localStorage).forEach(function(key){if(key.indexOf('elyx_')===0)ui[key]=localStorage.getItem(key)});return {modules:modules.map(function(m){return {on:!!m.on,config:Object.assign({},m.config||{}),x:typeof m.x==='number'?m.x:-1,y:typeof m.y==='number'?m.y:-1,scale:typeof m.scale==='number'?m.scale:1,visible:m.visible!==false,locked:!!m.locked}}),ui:ui,cosmetics:{elyxCape:document.getElementById('cosmeticCapePreview').classList.contains('equipped')}}}
 function openProfileModal(){var modal=document.getElementById('profileCreateModal');modal.classList.add('show');var input=document.getElementById('newProfileName');input.value='';input.focus()}
 function closeProfileModal(){document.getElementById('profileCreateModal').classList.remove('show')}
 function createProfile(){var input=document.getElementById('newProfileName'),name=input.value.trim();if(!name){toast('Digite um nome para o perfil.');input.focus();return}if(Object.prototype.hasOwnProperty.call(profiles,name)){toast('Esse perfil já existe.');return}profiles[name]=captureProfile();activeProfile=name;saveProfiles();saveProfileToJava(name,profiles[name]);closeProfileModal();renderProfiles();toast('Perfil criado e selecionado')}
-function loadProfile(name){var data=profiles[name];var states=Array.isArray(data)?data:(data&&data.modules);if(!Array.isArray(states)){toast('Não foi possível carregar esse perfil.');return}modules.forEach(function(m,i){var state=states[i];if(state){m.on=!!state.on;m.config=Object.assign({},m.config||{},state.config||{});m.x=typeof state.x==='number'?state.x:-1;m.y=typeof state.y==='number'?state.y:-1;m.scale=typeof state.scale==='number'?state.scale:1}});if(data&&data.ui){Object.keys(data.ui).forEach(function(key){localStorage.setItem(key,data.ui[key])});applyGeneralSettings()}if(data&&data.cosmetics){setCosmeticState(data.cosmetics.elyxCape===true)}activeProfile=name;persist();saveProfiles();syncAllModules();render();renderProfiles();toast('Perfil carregado: '+name)}
+function loadProfile(name){var data=profiles[name];var states=Array.isArray(data)?data:(data&&data.modules);if(!Array.isArray(states)){toast('Não foi possível carregar esse perfil.');return}modules.forEach(function(m,i){var state=states[i];if(state){m.on=!!state.on;m.config=Object.assign({},m.config||{},state.config||{});m.x=typeof state.x==='number'?state.x:-1;m.y=typeof state.y==='number'?state.y:-1;m.scale=typeof state.scale==='number'?state.scale:1;m.visible=state.visible!==false;m.locked=!!state.locked}});if(data&&data.ui){Object.keys(data.ui).forEach(function(key){localStorage.setItem(key,data.ui[key])});applyGeneralSettings()}if(data&&data.cosmetics){setCosmeticState(data.cosmetics.elyxCape===true)}activeProfile=name;persist();saveProfiles();syncAllModules();render();renderProfiles();toast('Perfil carregado: '+name)}
 function duplicateProfile(name){var base=name+' (Cópia)',copy=base,n=2;while(Object.prototype.hasOwnProperty.call(profiles,copy)){copy=base+' '+n++}profiles[copy]=JSON.parse(JSON.stringify(profiles[name]));saveProfiles();renderProfiles();toast('Perfil duplicado')}
 function deleteProfile(name){if(!confirm('Excluir o perfil '+name+'?'))return;delete profiles[name];if(activeProfile===name)activeProfile='';saveProfiles();renderProfiles();toast('Perfil excluído')}
 function escapeProfileText(value){return String(value).replace(/[&<>"']/g,function(c){var map={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'};return map[c]||'&#39;'})}
@@ -588,8 +597,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.getElem
 applyGeneralSettings();
 if (/[?&]ingame=1(?:&|$)/.test(window.location.search)) {
   document.body.classList.add('ingame');
-  openClient('mods');
 }
+var initialPage='mods';
+var pageMatch=/[?&]page=([^&]*)/.exec(window.location.search);
+if(pageMatch){
+  try{initialPage=decodeURIComponent(pageMatch[1].replace(/\+/g,' '))}catch(error){initialPage='mods'}
+}
+if(initialPage!=='mods'&&initialPage!=='settings'&&initialPage!=='profiles'&&initialPage!=='cosmetics')initialPage='mods';
+openClient(initialPage);
 render();
 if(document.body.classList.contains('ingame'))syncAllModulesFromJava();
 </script>
