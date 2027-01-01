@@ -91,8 +91,29 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
 .toggle:hover{filter:brightness(1.15)}
 .toggle.on{background:linear-gradient(90deg,#e8c94b,#d7b83d);color:#171717}
 .empty{width:100%;padding:50px;text-align:center;color:#999;font-size:12px;line-height:1.8}
-.page{display:none;flex:1;overflow:auto;padding:20px}
-.page.show{display:block}
+.page{display:none;flex:1;min-height:0;overflow:hidden;padding:14px}
+.page.show{display:flex}
+.settings-nav{width:150px;flex-shrink:0;padding:5px 10px 5px 2px;border-right:1px solid rgba(255,255,255,.10)}
+.settings-nav-title{padding:5px 9px 12px;color:#858585;font-size:9px;letter-spacing:2px}
+.settings-category{display:flex;align-items:center;gap:9px;width:100%;height:34px;padding:0 10px;margin-bottom:4px;text-align:left;background:transparent;color:#aaa;border:1px solid transparent;border-radius:5px;font-size:10px}
+.settings-category:hover{background:rgba(255,255,255,.06);color:#fff}
+.settings-category.active{color:#e8c94b;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.10)}
+.settings-content{flex:1;min-width:0;overflow:auto;padding:5px 10px 10px 18px}
+.settings-heading{color:#e8c94b;font-size:12px;letter-spacing:2px;margin:3px 0 6px}
+.settings-description{color:#92969b;font-size:10px;margin-bottom:17px}
+.settings-section{color:#e8c94b;font-size:9px;letter-spacing:1.7px;margin:18px 0 7px}
+.settings-row{min-height:55px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 3px;border-bottom:1px solid rgba(255,255,255,.075);font-size:11px}
+.settings-row small{display:block;color:#888;font-size:9px;margin-top:5px}
+.settings-row input[type=checkbox]{accent-color:#e8c94b;width:14px;height:14px;cursor:pointer}
+.settings-row input[type=range]{width:145px;accent-color:#e8c94b;cursor:pointer}
+.settings-value{min-width:42px;text-align:right;color:#e8c94b;font-size:10px}
+.settings-control{display:flex;align-items:center;gap:9px;flex-shrink:0}
+.settings-row .toggle{width:34px;height:18px;cursor:pointer}
+.settings-row .toggle:after{width:12px;height:12px;top:3px;right:3px}
+.settings-row .toggle.off:after{right:19px}
+body.settings-high-contrast .settings-row{border-color:rgba(255,255,255,.25)}
+body.settings-high-contrast .settings-row small{color:#c4c6ca}
+@media(max-width:600px){.settings-nav{width:112px;padding-right:6px}.settings-content{padding-left:10px}.settings-category{font-size:9px;padding:0 6px}.settings-row{font-size:10px}.settings-row small{max-width:180px;line-height:1.35}.settings-row input[type=range]{width:90px}}
 .page-title{color:#e8c94b;font-size:12px;letter-spacing:2px;margin-bottom:15px}
 .setting{min-height:57px;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;border-bottom:1px solid rgba(255,255,255,0.075);font-size:11px}
 .setting small{display:block;color:#888;margin-top:5px}
@@ -214,13 +235,14 @@ body.ingame #client.sidebar-mode .window{
   </div>
 
   <div class="page" id="settingsPage">
-    <div class="page-title">CLIENT SETTINGS</div>
-    <div class="setting"><div>Interface scale<small>Adjust the client interface size.</small></div><select onchange="setScale(this.value)"><option value="90">90%</option><option value="100" selected>100%</option><option value="110">110%</option></select></div>
-    <div class="setting"><div>Interface animations<small>Enable visual transitions.</small></div><input id="animationsSetting" type="checkbox" checked onchange="saveGeneral('animations',this.checked)"></div>
-    <div class="setting"><div>Accent color<small>Choose the interface highlight color.</small></div><select onchange="setAccent(this.value)"><option value="#e8c94b">Yellow</option><option value="#d5d5d5">Silver</option><option value="#d9a45c">Amber</option></select></div>
-    <div class="setting"><div>Compact sidebar mode<small>Use a narrower Badlion-style module rail. This is optional.</small></div><input id="sidebarModeSetting" type="checkbox" onchange="setSidebarMode(this.checked)"></div>
-    <div class="setting"><div>HUD Editor<small>Select, move, scale and toggle individual HUD modules.</small></div><button onclick="openHudEditor()">OPEN</button></div>
-    <div class="setting"><div>Reset modules<small>Restore all module settings.</small></div><button onclick="resetModules()">RESET</button></div>
+    <aside class="settings-nav">
+      <div class="settings-nav-title">PREFERÊNCIAS</div>
+      <button class="settings-category active" onclick="setSettingsCategory('geral',this)">⚙ Geral</button>
+      <button class="settings-category" onclick="setSettingsCategory('aparencia',this)">▣ Aparência</button>
+      <button class="settings-category" onclick="setSettingsCategory('audio',this)">♫ Áudio</button>
+      <button class="settings-category" onclick="setSettingsCategory('acessibilidade',this)">◉ Acessibilidade</button>
+    </aside>
+    <main class="settings-content" id="settingsContent"></main>
   </div>
 
   <div class="page" id="profilesPage">
@@ -322,7 +344,7 @@ var category='All',filter='All',editing=null,draft={};
 var profiles={};try{profiles=JSON.parse(localStorage.getItem('elyx_profiles')||localStorage.getItem('yellu_profiles')||'{}')}catch(e){}
 
 function persist(){var data={};modules.forEach(m=>data[m.id]={on:m.on,favorite:m.favorite,config:m.config});localStorage.setItem('elyx_modules',JSON.stringify(data))}
-function toast(msg){var el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove('show'),1900)}
+function toast(msg){if(localStorage.getItem('elyx_notifications')==='false')return;var el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.classList.remove('show'),1900)}
 function clientAction(action){
  if(!document.body.classList.contains('ingame')||typeof window.cefQuery!=='function'){
   toast('This action is available in Minecraft.');return;
@@ -366,9 +388,9 @@ function minimizeClient(){document.getElementById('home').style.display='none';c
 function restoreClient(){document.getElementById('home').style.display='block';document.getElementById('minimized').classList.remove('visible')}
 function openClient(page){if(!page)page='mods';document.getElementById('client').classList.add('open');setPage(page);render()}
 function closeClient(){document.getElementById('client').classList.remove('open')}
-function setPage(page){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.getElementById('modsPage').style.display=page==='mods'?'flex':'none';document.getElementById('settingsPage').classList.toggle('show',page==='settings');document.getElementById('profilesPage').classList.toggle('show',page==='profiles');if(page==='profiles')renderProfiles()}
-function setCategory(value,button){category=value;filter='All';document.querySelectorAll('.category').forEach(b=>b.classList.remove('active'));button.classList.add('active');document.querySelectorAll('.filter').forEach(b=>b.classList.remove('active'));document.querySelector('.filter').classList.add('active');render()}
-function setFilter(value,button){filter=value;category='All';document.querySelectorAll('.filter').forEach(b=>b.classList.remove('active'));button.classList.add('active');document.querySelectorAll('.category').forEach(b=>b.classList.remove('active'));document.querySelector('.category').classList.add('active');render()}
+function setPage(page){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.getElementById('modsPage').style.display=page==='mods'?'flex':'none';document.getElementById('settingsPage').classList.toggle('show',page==='settings');document.getElementById('profilesPage').classList.toggle('show',page==='profiles');if(page==='settings')renderSettingsCategory(currentSettingsCategory);if(page==='profiles')renderProfiles()}
+function setCategory(value,button){playInterfaceSound();category=value;filter='All';document.querySelectorAll('.category').forEach(b=>b.classList.remove('active'));button.classList.add('active');document.querySelectorAll('.filter').forEach(b=>b.classList.remove('active'));document.querySelector('.filter').classList.add('active');render()}
+function setFilter(value,button){playInterfaceSound();filter=value;category='All';document.querySelectorAll('.filter').forEach(b=>b.classList.remove('active'));button.classList.add('active');document.querySelectorAll('.category').forEach(b=>b.classList.remove('active'));document.querySelector('.category').classList.add('active');render()}
 
 function render(){
  var query=document.getElementById('search').value.trim().toLowerCase();
@@ -425,20 +447,95 @@ function openConfig(id){
 }
 function saveConfig(){if(!editing)return;editing.config=Object.assign({},draft);persist();syncModule(editing);closeModal();toast('Module settings saved')}
 function closeModal(){document.getElementById('modal').classList.remove('show');editing=null;syncModalTitle()}
-function setScale(value){document.querySelector('.window').style.transform='scale('+(Number(value)/100)+')';localStorage.setItem('elyx_scale',value)}
-function saveGeneral(key,value){localStorage.setItem('elyx_'+key,String(value));document.body.classList.toggle('no-animations',key==='animations'&&!value);toast(value?'Enabled':'Disabled')}
-function setAccent(value){
- var style=document.getElementById('elyxAccentOverride');
- if(!style){style=document.createElement('style');style.id='elyxAccentOverride';document.head.appendChild(style)}
- style.innerHTML='.logo,.brand-icon,.module-icon,.logo-name span,.brand-name span,.tab.active,.category.active,.page-title,.modal h2 span{color:'+value+'}'+
- '.logo,.brand-icon{border-color:'+value+'}'+
- '.module:before{background:'+value+'}'+
- '.module.enabled .module-state{color:'+value+'}'+
- '.search:focus{border-color:'+value+'}';
- localStorage.setItem('elyx_accent',value);
+var currentSettingsCategory='geral';
+var settingsDefinitions={
+ geral:{title:'Geral',description:'Preferências gerais do ELYX Client.',sections:[
+  {title:'NOTIFICAÇÕES',items:[
+   {label:'Notificações do cliente',description:'Exibir avisos e mensagens do cliente.',key:'notifications',type:'toggle',default:true}
+  ]}
+ ]},
+ aparencia:{title:'Aparência',description:'Ajuste a apresentação da interface.',sections:[
+  {title:'INTERFACE',items:[
+   {label:'Escala da interface',description:'Ajustar o tamanho da janela do ClickGUI.',key:'scale',type:'range',min:80,max:110,suffix:'%',default:100},
+   {label:'Animações',description:'Ativar transições visuais da interface.',key:'animations',type:'toggle',default:true},
+   {label:'Modo lateral compacto',description:'Usar uma barra lateral mais estreita.',key:'sidebar_mode',type:'toggle',default:false}
+  ]}
+ ]},
+ audio:{title:'Áudio',description:'Configure os sons da interface.',sections:[
+  {title:'SONS DA INTERFACE',items:[
+   {label:'Sons da interface',description:'Reproduzir um som curto ao navegar pelo ClickGUI.',key:'interface_sounds',type:'toggle',default:true},
+   {label:'Volume',description:'Ajustar o volume dos sons da interface.',key:'sound_volume',type:'range',min:0,max:100,suffix:'%',default:35}
+  ]}
+ ]},
+ acessibilidade:{title:'Acessibilidade',description:'Opções para facilitar a leitura e navegação.',sections:[
+  {title:'VISUAL',items:[
+   {label:'Alto contraste',description:'Aumentar o contraste de textos e divisórias.',key:'high_contrast',type:'toggle',default:false},
+   {label:'Reduzir movimento',description:'Desativar transições e animações.',key:'reduce_motion',type:'toggle',default:false}
+  ]}
+ ]}
+};
+function applyGeneralSettings(){
+ var animations=localStorage.getItem('elyx_animations')!=='false';
+ var reduced=localStorage.getItem('elyx_reduce_motion')==='true';
+ document.body.classList.toggle('no-animations',!animations||reduced);
+ document.body.classList.toggle('settings-high-contrast',localStorage.getItem('elyx_high_contrast')==='true');
+ var compact=localStorage.getItem('elyx_sidebar_mode')==='true';
+ document.getElementById('client').classList.toggle('sidebar-mode',compact);
+ var scale=Number(localStorage.getItem('elyx_scale')||100);
+ document.querySelector('.window').style.transform='scale('+(scale/100)+')';
 }
-function setSidebarMode(enabled){document.getElementById('client').classList.toggle('sidebar-mode',enabled);localStorage.setItem('elyx_sidebar_mode',String(enabled));toast(enabled?'Compact sidebar enabled':'Standard layout enabled')}
-function resetModules(){modules.forEach(m=>{m.on=false;m.favorite=false;m.config={}});persist();syncAllModules();render();toast('Modules reset')}
+function setGeneralSetting(key,value){
+ localStorage.setItem('elyx_'+key,String(value));
+ applyGeneralSettings();
+ if(key==='notifications'&&value)toast('Notificações ativadas');
+ if(currentSettingsCategory)renderSettingsCategory(currentSettingsCategory);
+}
+function setRangeSetting(key,value){
+ localStorage.setItem('elyx_'+key,String(value));
+ if(key==='scale')applyGeneralSettings();
+ var output=document.getElementById('value-'+key);
+ if(output)output.textContent=value+'%';
+}
+function playInterfaceSound(){
+ if(localStorage.getItem('elyx_interface_sounds')==='false')return;
+ var level=Number(localStorage.getItem('elyx_sound_volume')||35);
+ if(level<=0)return;
+ try{
+  var context=new (window.AudioContext||window.webkitAudioContext)();
+  var oscillator=context.createOscillator(),gain=context.createGain();
+  oscillator.connect(gain);gain.connect(context.destination);
+  oscillator.frequency.value=540;gain.gain.value=(level/100)*0.025;
+  oscillator.start();oscillator.stop(context.currentTime+0.045);
+  oscillator.onended=function(){context.close()};
+ }catch(error){}
+}
+function renderSettingsCategory(category){
+ currentSettingsCategory=category;
+ var definition=settingsDefinitions[category],area=document.getElementById('settingsContent');
+ if(!definition||!area)return;
+ var html='<div class="settings-heading">'+definition.title+'</div><div class="settings-description">'+definition.description+'</div>';
+ definition.sections.forEach(function(section){
+  html+='<div class="settings-section">'+section.title+'</div>';
+  section.items.forEach(function(item){
+   var stored=localStorage.getItem('elyx_'+item.key);
+   var value=stored===null?item.default:(item.type==='range'?Number(stored):stored==='true');
+   var control='';
+   if(item.type==='toggle'){
+    control='<div class="toggle '+(value?'on':'off')+'" role="switch" aria-checked="'+value+'" tabindex="0" onclick="setGeneralSetting(\''+item.key+'\','+(!value)+')"></div>';
+   }else{
+    control='<div class="settings-control"><input type="range" min="'+item.min+'" max="'+item.max+'" value="'+value+'" oninput="setRangeSetting(\''+item.key+'\',Number(this.value))"><span class="settings-value" id="value-'+item.key+'">'+value+item.suffix+'</span></div>';
+   }
+   html+='<div class="settings-row"><div>'+item.label+'<small>'+item.description+'</small></div>'+control+'</div>';
+  });
+ });
+ area.innerHTML=html;
+}
+function setSettingsCategory(category,button){
+ playInterfaceSound();
+ document.querySelectorAll('.settings-category').forEach(function(item){item.classList.remove('active')});
+ if(button)button.classList.add('active');
+ renderSettingsCategory(category);
+}
 function saveProfile(){var name=prompt('Profile name:');if(!name || !name.trim())return;profiles[name.trim()]=modules.map(m=>({on:m.on,config:m.config}));localStorage.setItem('elyx_profiles',JSON.stringify(profiles));renderProfiles();toast('Profile saved')}
 function renderProfiles(){
  var area=document.getElementById('profileList');area.innerHTML='';
@@ -456,10 +553,7 @@ function renderProfiles(){
 function about(){document.getElementById('modalTitle').innerHTML='ELYX <span>CLIENT</span>';document.getElementById('modalDescription').textContent='ELYX Client 0.4.0 · Minecraft 1.8.9 · In-game HTML interface.';document.getElementById('configControls').innerHTML='';document.getElementById('modal').classList.add('show');syncModalTitle()}
 document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.getElementById('modal').classList.contains('show'))closeModal();else closeGameScreen()}});
-var sidebarMode=localStorage.getItem('elyx_sidebar_mode')==='true'||localStorage.getItem('yellu_sidebar_mode')==='true';document.getElementById('sidebarModeSetting').checked=sidebarMode;document.getElementById('client').classList.toggle('sidebar-mode',sidebarMode);
-var accent=localStorage.getItem('elyx_accent')||localStorage.getItem('yellu_accent');if(accent){setAccent(accent);var picker=document.querySelector('.setting select[onchange^="setAccent"]');if(picker)picker.value=accent}
-var animations=localStorage.getItem('elyx_animations')||localStorage.getItem('yellu_animations');if(animations==='false'){document.getElementById('animationsSetting').checked=false;document.body.classList.add('no-animations')}
-var savedScale=localStorage.getItem('elyx_scale')||localStorage.getItem('yellu_scale');if(savedScale){var picker=document.querySelector('.setting select[onchange^="setScale"]');if(picker)picker.value=savedScale;setScale(savedScale)}
+applyGeneralSettings();
 if (/[?&]ingame=1(?:&|$)/.test(window.location.search)) {
   document.body.classList.add('ingame');
   openClient('mods');
