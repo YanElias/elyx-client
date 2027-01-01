@@ -99,7 +99,7 @@ public class ClientOverlay {
 
         while (OPEN_HUD_EDITOR.isPressed()) {
             if (minecraft.currentScreen == null && minecraft.theWorld != null) {
-                minecraft.displayGuiScreen(new ElyxHudEditorScreen());
+                minecraft.displayGuiScreen(new ElyxBrowserScreen("hud-editor.html"));
             }
         }
     }
