@@ -66,6 +66,7 @@ processResources {
 
     from('../interface') {
         include 'index.html'
+        include 'clickgui.html'
         into 'assets/elyx/html'
     }
 
