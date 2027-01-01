@@ -72,6 +72,7 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
     private int cancelY = -1;
     private boolean initialized;
     private final boolean mainMenu;
+    private final String pageName;
 
     public ElyxBrowserScreen() {
         this(false);
@@ -79,6 +80,20 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
 
     public ElyxBrowserScreen(boolean mainMenu) {
         this.mainMenu = mainMenu;
+        this.pageName = mainMenu ? "index.html" : "clickgui.html";
+    }
+
+    public ElyxBrowserScreen(String pageName) {
+        if (pageName == null || !("clickgui.html".equals(pageName)
+                || "hud-editor.html".equals(pageName))) {
+            throw new IllegalArgumentException("Unsupported in-game ELYX page: " + pageName);
+        }
+        this.mainMenu = false;
+        this.pageName = pageName;
+    }
+
+    public boolean isHudEditor() {
+        return "hud-editor.html".equals(pageName);
     }
 
     /** True only for the startup Main Menu replacement that shows index.html. */
@@ -122,7 +137,7 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
         manager.attach(this);
         try {
             browser = manager.ensureStarted(mc, browserWidth, browserHeight,
-                mainMenu ? "index.html" : "clickgui.html", !mainMenu);
+                pageName, !mainMenu);
             browser.setViewSize(browserWidth, browserHeight);
             manager.setFocused(true);
             loading = manager.isLoading();
@@ -540,6 +555,11 @@ public class ElyxBrowserScreen extends GuiScreen implements ElyxBrowserManager.L
             if (pressed && key == Keyboard.KEY_ESCAPE) {
                 mc.displayGuiScreen(null);
             }
+            return;
+        }
+
+        if (pressed && key == Keyboard.KEY_ESCAPE && isHudEditor()) {
+            mc.displayGuiScreen(new ElyxBrowserScreen());
             return;
         }
 
