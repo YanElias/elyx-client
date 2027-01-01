@@ -137,7 +137,7 @@ body.settings-high-contrast .settings-row small{color:#c4c6ca}
 .modal-actions .save{background:#e8c94b;border-color:#e8c94b;color:#171717;font-weight:bold}
 .toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,15px);opacity:0;padding:10px 16px;background:#25272a;border:1px solid rgba(255,255,255,0.145);border-radius:6px;color:#eee;font-size:11px;transition:.2s;pointer-events:none;z-index:30}
 .toast.show{opacity:1;transform:translate(-50%,0)}
-.runtime-status{display:flex;align-items:center;color:#a9a9a9;font-size:8px;letter-spacing:1.2px;white-space:nowrap}
+.hud-editor-btn{height:31px;flex-shrink:0;display:flex;align-items:center;gap:7px;padding:0 11px;color:#e8c94b;background:rgba(232,201,75,.08);border:1px solid rgba(232,201,75,.35);border-radius:6px;font-size:8px;font-weight:bold;letter-spacing:1px;white-space:nowrap}.hud-editor-btn:hover{background:rgba(232,201,75,.16);border-color:#e8c94b;transform:translateY(-1px)}.hud-editor-btn span{font-size:13px;line-height:1}
 .runtime-dot{display:inline-block;width:6px;height:6px;margin-right:7px;border-radius:50%;background:#8dbb75}
 body.ingame .scene,body.ingame .shade,body.ingame #home{display:none!important}
 body.ingame #client{display:flex;background:transparent}
@@ -207,7 +207,7 @@ body.ingame #client.sidebar-mode .window{
       <button class="tab" data-page="settings" onclick="setPage('settings')">CONFIGURAÇÕES</button>
       <button class="tab" data-page="profiles" onclick="setPage('profiles')">PERFIS</button>
     </div>
-    <div class="runtime-status"><span class="runtime-dot"></span> IN-GAME · ESC TO CLOSE</div>
+    <button class="hud-editor-btn" onclick="openHudEditor()" title="Abrir editor de HUD"><span>▦</span> HUD EDITOR</button>
     <button class="close" onclick="closeGameScreen()">×</button>
   </header>
 
