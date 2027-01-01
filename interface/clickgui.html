@@ -57,7 +57,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
 .category{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 10px;margin-bottom:3px;text-align:left;background:transparent;color:#aaa;border:1px solid transparent;border-radius:5px;font-size:11px}
 .category:hover{background:rgba(255,255,255,0.071);color:#fff;border-color:rgba(255,255,255,0.094);transform:translateX(2px)}
 .category.active{color:#e8c94b;background:rgba(255,255,255,0.063);border-color:rgba(255,255,255,0.094)}
-.cat-icon{width:15px;text-align:center}
+.cat-icon{width:18px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 18px}.elyx-icon{display:block;flex-shrink:0;stroke:currentColor}
 .content{flex:1;min-width:0;padding:13px;display:flex;flex-direction:column}
 .toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:11px}
 .filter{height:28px;padding:0 12px;color:#aaa;background:rgba(255,255,255,0.031);border:1px solid rgba(255,255,255,0.125);border-radius:5px;font-size:9px;letter-spacing:1px}
@@ -74,7 +74,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:1px solid 
 .module.enabled{border-color:rgba(187,164,69,0.400);background:linear-gradient(145deg,#302f27,#242528 65%)}
 .module-main{flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:13px 13px 8px;gap:8px}
 .module-topline{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.module-icon{width:34px;height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:rgba(255,255,255,0.039);border:1px solid rgba(255,255,255,0.078);font-size:20px;color:#e8c94b;text-shadow:0 2px 12px rgba(0,0,0,0.533)}
+.module-icon{width:34px;height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:rgba(255,255,255,0.039);border:1px solid rgba(255,255,255,0.078);font-size:20px;color:#e8c94b}
 .module-state{font-size:8px;letter-spacing:1px;text-transform:uppercase;color:#777;background:rgba(255,255,255,0.031);border:1px solid rgba(255,255,255,0.063);border-radius:99px;padding:4px 7px;white-space:nowrap}
 .module.enabled .module-state{color:#e8c94b;border-color:rgba(197,170,74,0.271);background:rgba(232,201,75,0.063)}
 .module-name{font-size:12px;font-weight:700;color:#f1f1f1}
@@ -155,7 +155,7 @@ body.ingame .close{display:block}
 #client.sidebar-mode .sidebar{width:62px;padding:12px 5px;background:#17191c}
 #client.sidebar-mode .sidebar-title{font-size:0;padding:0 0 10px;text-align:center}
 #client.sidebar-mode .category{justify-content:center;padding:0;font-size:0;height:38px;margin-bottom:5px}
-#client.sidebar-mode .category .cat-icon{font-size:16px;width:auto}
+#client.sidebar-mode .category .cat-icon{width:18px}
 #client.sidebar-mode .content{padding:10px 9px}
 #client.sidebar-mode .toolbar{gap:4px;margin-bottom:8px}
 #client.sidebar-mode .filter{height:25px;padding:0 8px;font-size:8px}
@@ -163,7 +163,7 @@ body.ingame .close{display:block}
 #client.sidebar-mode .grid{margin:-3px}
 #client.sidebar-mode .module{width:calc(50% - 6px);margin:3px;min-height:143px}
 #client.sidebar-mode .module-main{padding:10px 9px 6px;gap:6px}
-#client.sidebar-mode .module-icon{width:29px;height:29px;flex-basis:29px;font-size:18px}
+#client.sidebar-mode .module-icon{width:29px;height:29px;flex-basis:29px}
 #client.sidebar-mode .module-name{font-size:10px}
 #client.sidebar-mode .module-desc{font-size:8px;min-height:22px}
 #client.sidebar-mode .module-tag{font-size:6px}
@@ -217,14 +217,14 @@ body.ingame #client.sidebar-mode .window{
   <div class="body" id="modsPage">
     <aside class="sidebar">
       <div class="sidebar-title">CATEGORIES</div>
-      <button class="category active" onclick="setCategory('All',this)"><span class="cat-icon">☷</span><span class="cat-label">All modules</span></button>
-      <button class="category" onclick="setCategory('Popular',this)"><span class="cat-icon">★</span><span class="cat-label">Popular</span></button>
-      <button class="category" onclick="setCategory('Favorites',this)"><span class="cat-icon">☆</span><span class="cat-label">Favorites</span></button>
+      <button class="category active" onclick="setCategory('All',this)"><span class="cat-icon"><svg class="elyx-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><span class="cat-label">All modules</span></button>
+      <button class="category" onclick="setCategory('Popular',this)"><span class="cat-icon"><svg class="elyx-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg></span><span class="cat-label">Popular</span></button>
+      <button class="category" onclick="setCategory('Favorites',this)"><span class="cat-icon"><svg class="elyx-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4V4Z"/></svg></span><span class="cat-label">Favorites</span></button>
       <div class="sidebar-title">MODULES</div>
-      <button class="category" onclick="setCategory('PvP',this)"><span class="cat-icon">⚔</span><span class="cat-label">PvP</span></button>
-      <button class="category" onclick="setCategory('HUD',this)"><span class="cat-icon">▣</span><span class="cat-label">HUD</span></button>
-      <button class="category" onclick="setCategory('Visual',this)"><span class="cat-icon">◉</span><span class="cat-label">Visual</span></button>
-      <button class="category" onclick="setCategory('Utility',this)"><span class="cat-icon">⚙</span><span class="cat-label">Utility</span></button>
+      <button class="category" onclick="setCategory('PvP',this)"><span class="cat-icon"><svg class="elyx-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 17.5 3 3L21 17l-3-3M3 3l7.5 7.5m3.5-6.5 6-1-1 6-8.5 8.5a2.1 2.1 0 0 1-3-3L16 6M3 21l6-6"/></svg></span><span class="cat-label">PvP</span></button>
+      <button class="category" onclick="setCategory('HUD',this)"><span class="cat-icon"><svg class="elyx-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span><span class="cat-label">HUD</span></button>
+      <button class="category" onclick="setCategory('Visual',this)"><span class="cat-icon"><svg class="elyx-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="cat-label">Visual</span></button>
+      <button class="category" onclick="setCategory('Utility',this)"><span class="cat-icon"><svg class="elyx-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4L14 12l-3-3 3.7-2.7Z"/></svg></span><span class="cat-label">Utility</span></button>
     </aside>
     <main class="content">
       <div class="toolbar">
@@ -308,6 +308,8 @@ if (!Element.prototype.append) Element.prototype.append = function(){
  }
 };
 
+function elyxIcon(name,size){var paths={"layout-grid":"<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/>","star":"<path d=\"m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z\"/>","bookmark":"<path d=\"M6 4h12v17l-6-4-6 4V4Z\"/>","swords":"<path d=\"m14.5 17.5 3 3L21 17l-3-3M3 3l7.5 7.5m3.5-6.5 6-1-1 6-8.5 8.5a2.1 2.1 0 0 1-3-3L16 6M3 21l6-6\"/>","activity":"<path d=\"M22 12h-4l-3 9L9 3l-3 9H2\"/>","eye":"<path d=\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","wrench":"<path d=\"M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4L14 12l-3-3 3.7-2.7Z\"/>","settings":"<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z\"/>","keyboard":"<rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\"/><path d=\"M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8\"/>","gauge":"<path d=\"m12 14 4-4\"/><path d=\"M3.3 17a9 9 0 1 1 17.4 0M5 17h14\"/>","mouse-pointer-click":"<path d=\"m9 9 5 12 2-5 5-2L9 9ZM4 4l2 2M2 10h3M10 2v3\"/>","shield":"<path d=\"M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z\"/>","crosshair":"<circle cx=\"12\" cy=\"12\" r=\"8\"/><path d=\"M12 2v4M12 18v4M2 12h4M18 12h4\"/>","compass":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16.2 7.8-2.8 6.4-5.6 2 2-5.6 6.4-2.8Z\"/>","flask-conical":"<path d=\"M9 3h6M10 3v7l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7 15h10\"/>","wifi":"<path d=\"M5 12.5a11 11 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0M12 20h.01\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/>","list":"<path d=\"M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01\"/>","zap":"<path d=\"m13 2-3 8h7l-6 12 1-9H5l8-11Z\"/>","moon":"<path d=\"M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z\"/>","leaf":"<path d=\"M11 20A8 8 0 0 1 3 12C3 5 12 3 21 3c0 9-2 18-10 17Z M8 16c2-3 5-5 9-7\"/>","box":"<path d=\"m12 3 9 5-9 5-9-5 9-5ZM3 8v9l9 5 9-5V8M12 13v9\"/>","message-square":"<path d=\"M21 15a4 4 0 0 1-4 4H7l-4 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z\"/>","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\"/><circle cx=\"10\" cy=\"7\" r=\"4\"/><path d=\"M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75\"/>","sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42\"/>","camera":"<path d=\"M14 5 12 3H8L6 5H3v14h18V5h-3l-2-2Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","mail":"<rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/><path d=\"m22 7-10 6L2 7\"/>","move-horizontal":"<path d=\"M8 8 4 12l4 4M4 12h16m-4-4 4 4-4 4\"/>","target":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>","heart-pulse":"<path d=\"M20.8 8.6c0 5.4-8.8 11-8.8 11s-8.8-5.6-8.8-11A4.6 4.6 0 0 1 12 6.2a4.6 4.6 0 0 1 8.8 2.4Z M3 12h4l2-3 3 6 2-3h7\"/>","timer":"<circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l3 2M9 2h6\"/>","memory-stick":"<rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\"/><path d=\"M6 6v4m4-4v4m4-4v4m4-4v4m-8 8v-4m4 4v-4\"/>","cloud":"<path d=\"M20 16.2A4.5 4.5 0 0 0 18 7.5a6 6 0 0 0-11.5 1.8A4 4 0 0 0 7 17h12\"/>","info":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4m0-4h.01\"/>"};return '<svg class="elyx-icon" width="'+(size||16)+'" height="'+(size||16)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.info)+'</svg>'}
+var moduleIconNames={"Keystrokes":"keyboard","FPS":"gauge","CPS":"mouse-pointer-click","Armor Status":"shield","Coordinates":"crosshair","Direction":"compass","Potion Effects":"flask-conical","Ping":"wifi","Clock":"clock","Scoreboard":"list","Toggle Sprint":"zap","Toggle Sneak":"move-horizontal","Zoom":"eye","Fullbright":"sun","Animations":"activity","Item Physics":"box","Crosshair":"crosshair","Hit Color":"target","Block Overlay":"box","Chat":"message-square","Tab List":"users","Time Changer":"sun","Screenshot":"camera","Auto GG":"mail","FOV Changer":"eye","Block Info":"box","Boss Bar":"activity","Hitboxes":"target","Enchantment Glint":"star","Chat Time":"clock","Compass":"compass","Memory":"memory-stick","Stopwatch":"timer","Item Counter":"box","Saturation":"sun","Particles":"activity","Menu Blur":"eye","FPS Limiter":"gauge","Waypoints":"crosshair","Low Graphics":"leaf","Tab Editor":"users","Combo Counter":"zap","Reach Display":"move-horizontal","PvP Info":"swords","Target HUD":"target","Damage Tint":"heart-pulse","Item Durability":"shield","Server Info":"wifi","Playtime":"clock","Weather":"cloud","Screenshot Preview":"camera","Direction HUD":"compass","Coordinates HUD":"crosshair","Hit Counter":"target","Session Stats":"activity"};
 var definitions=[
 ['Keystrokes','⌨','HUD','Shows pressed keys.','Popular',['Show mouse buttons','Show key labels','Background opacity']],
 ['FPS','◴','HUD','Displays frames per second.','Popular',['Show minimum FPS','Text size']],
@@ -438,7 +440,7 @@ function render(){
   var card=document.createElement('article');card.className='module'+(m.on?' enabled':'');
   var main=document.createElement('div');main.className='module-main';
   var top=document.createElement('div');top.className='module-topline';
-  var icon=document.createElement('div');icon.className='module-icon';icon.textContent=m.icon;
+  var icon=document.createElement('div');icon.className='module-icon';icon.innerHTML=elyxIcon(moduleIconNames[m.name]||'info',20);
   var state=document.createElement('span');state.className='module-state';state.textContent=m.on?'Ativado':'Desativado';top.append(icon,state);
   var name=document.createElement('div');name.className='module-name';name.textContent=m.name;
   var desc=document.createElement('div');desc.className='module-desc';desc.textContent=m.desc;
@@ -448,8 +450,8 @@ function render(){
   main.append(top,name,desc,meta);
   var actions=document.createElement('div');actions.className='module-actions';
   var options=document.createElement('button');options.textContent='CONFIGURAR';options.setAttribute('aria-label','Configurar '+m.name);options.onclick=()=>openConfig(m.id);
-  var favorite=document.createElement('button');favorite.className='favorite'+(m.favorite?' active':'');favorite.textContent=m.favorite?'★':'☆';favorite.title=m.favorite?'Remover dos favoritos':'Adicionar aos favoritos';favorite.onclick=()=>{m.favorite=!m.favorite;persist();render()};
-  var gear=document.createElement('button');gear.textContent='⚙';gear.title='Configurar módulo';gear.onclick=()=>openConfig(m.id);
+  var favorite=document.createElement('button');favorite.className='favorite'+(m.favorite?' active':'');favorite.innerHTML=elyxIcon(m.favorite?'star':'bookmark',15);favorite.title=m.favorite?'Remover dos favoritos':'Adicionar aos favoritos';favorite.onclick=()=>{m.favorite=!m.favorite;persist();render()};
+  var gear=document.createElement('button');gear.innerHTML=elyxIcon('settings',15);gear.title='Configurar módulo';gear.onclick=()=>openConfig(m.id);
   actions.append(options,favorite,gear);
   var toggle=document.createElement('button');toggle.className='toggle'+(m.on?' on':'');toggle.textContent=m.on?'ATIVADO':'ATIVAR';toggle.setAttribute('aria-pressed',String(m.on));
   toggle.onclick=()=>{m.on=!m.on;persist();syncModule(m);render();toast(m.name+(m.on?' ativado':' desativado'))};
