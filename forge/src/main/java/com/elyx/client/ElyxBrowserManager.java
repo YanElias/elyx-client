@@ -275,7 +275,7 @@ public final class ElyxBrowserManager {
                 File bundle = findBundle(gameDir);
                 validateWindowsBundle(bundle);
                 prepareWindowsNativeEnvironment(bundle);
-                File interfaceFile = extractInterface(browserDir);
+                File interfaceFile = extractInterface(browserDir, "clickgui.html");
                 moduleDir = extractModulePages(browserDir);
                 String url = interfaceFile.toURI().toString() + "?ingame=1";
 
@@ -590,12 +590,11 @@ public final class ElyxBrowserManager {
         return canonical;
     }
 
-    private static File extractInterface(File browserDir) throws IOException {
-        InputStream in = ElyxBrowserManager.class
-            .getResourceAsStream("/assets/elyx/html/index.html");
+    private static File extractInterface(File browserDir, String pageName) throws IOException {
+        String resource = "/assets/elyx/html/" + pageName;
+        InputStream in = ElyxBrowserManager.class.getResourceAsStream(resource);
         if (in == null) {
-            throw new IOException("Packaged ELYX interface not found: "
-                + "/assets/elyx/html/index.html");
+            throw new IOException("Packaged ELYX interface not found: " + resource);
         }
         byte[] data;
         try {
@@ -616,7 +615,7 @@ public final class ElyxBrowserManager {
         if (!htmlDir.isDirectory() && !htmlDir.mkdirs()) {
             throw new IOException("Could not create interface directory: " + htmlDir);
         }
-        File target = new File(htmlDir, "index.html");
+        File target = new File(htmlDir, pageName);
         Files.write(target.toPath(), data);
         return target;
     }
